@@ -133,13 +133,66 @@ button:disabled {
   text-shadow: 0 0.1rem 0.4rem rgb(0 0 0 / 0.6);
 }
 
-#hud .legend {
+.hud-legend {
   position: absolute;
   left: 1rem;
   bottom: 1rem;
-  margin: 0;
   padding: 0.5rem 1rem;
   border-radius: 0.75rem;
   background: rgb(0 0 0 / 0.55);
   font-size: 0.85rem;
+}
+
+.hud-legend .legend {
+  margin: 0;
+}
+
+.strum-zone {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed rgb(246 173 85 / 0.7);
+  border-left: 0;
+  border-right: 0;
+  background: linear-gradient(
+    transparent calc(50% - 1px),
+    rgb(246 173 85 / 0.8) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+.strum-zone span {
+  position: absolute;
+  right: 1rem;
+  top: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--strum);
+  text-shadow: 0 0 0.3rem #000;
+}
+
+.strum-zone.pulse {
+  animation: zone-pulse 250ms ease-out;
+}
+
+.chord-box.pulse {
+  animation: chord-pulse 250ms ease-out;
+}
+
+@keyframes zone-pulse {
+  from {
+    background-color: rgb(246 173 85 / 0.55);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes chord-pulse {
+  from {
+    transform: scale(1.15);
+    box-shadow: 0 0 2rem var(--chord);
+  }
+  to {
+    transform: scale(1);
+    box-shadow: none;
+  }
 }

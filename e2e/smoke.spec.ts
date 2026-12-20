@@ -42,6 +42,8 @@ test('Start shows the mirrored camera full screen and starts tracking', async ({
   // we only check that Start runs the camera.
   if (browserName !== 'firefox') {
     await expect(page.locator('body')).toHaveAttribute('data-status', 'tracking');
+    await expect(page.locator('body')).toHaveAttribute('data-audio', 'running');
+    await expect(page.locator('#strum-zone')).toBeVisible();
     // The fake camera shows no hands, so no chord is held.
     await expect(page.locator('#chord')).toHaveText('—');
   }
