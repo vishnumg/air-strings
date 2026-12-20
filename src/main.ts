@@ -2,12 +2,16 @@ import './style.css';
 import { CameraError, startCamera } from './camera';
 import { createTracker, type Tracker } from './tracking';
 import { assignHands } from './gestures/handedness';
+import { initialChordState, stepChord } from './gestures/chordPose';
+import { createHud, legend } from './ui/hud';
 import { coverMap, createOverlay } from './ui/overlay';
 import { createStartScreen } from './ui/startScreen';
 
 const video = document.querySelector<HTMLVideoElement>('#camera')!;
 const overlay = createOverlay(document.querySelector<HTMLCanvasElement>('#overlay')!);
 const screen = createStartScreen(start);
+const hud = createHud(document.querySelector<HTMLElement>('#hud')!);
+document.querySelector('#legend-slot')!.append(legend());
 
 let trackerPromise: Promise<Tracker> | undefined;
 let running = false;
@@ -42,6 +46,7 @@ async function start() {
   }
 
   screen.hide();
+  hud.show();
   if (!running) {
     running = true;
     loop(tracker);
@@ -50,6 +55,7 @@ async function start() {
 
 function loop(tracker: Tracker) {
   let lastVideoTime = -1;
+  let chord = initialChordState;
   const frame = () => {
     if (
       video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
@@ -67,8 +73,10 @@ function loop(tracker: Tracker) {
         return;
       }
       const hands = assignHands(detected, t);
+      chord = stepChord(chord, hands.chord);
       const map = coverMap(video.videoWidth, video.videoHeight, innerWidth, innerHeight);
       overlay.draw(hands, map);
+      hud.render(chord.current);
       setStatus('tracking');
     }
     requestAnimationFrame(frame);

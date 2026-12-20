@@ -17,6 +17,15 @@ test('start screen explains how to play', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'AirStrings' })).toBeVisible();
   await expect(page.getByText('Left hand')).toBeVisible();
   await expect(page.getByText('Right hand')).toBeVisible();
+  const legend = page.getByRole('table', { name: 'Left-hand chords' });
+  for (const [chord, pose] of [
+    ['C', 'Index finger'],
+    ['G', 'Index + middle'],
+    ['Am', 'Index + middle + ring'],
+    ['F', 'All four fingers'],
+  ]) {
+    await expect(legend.getByRole('row', { name: `${chord} ${pose}` })).toBeVisible();
+  }
   await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
 });
 
@@ -33,6 +42,8 @@ test('Start shows the mirrored camera full screen and starts tracking', async ({
   // we only check that Start runs the camera.
   if (browserName !== 'firefox') {
     await expect(page.locator('body')).toHaveAttribute('data-status', 'tracking');
+    // The fake camera shows no hands, so no chord is held.
+    await expect(page.locator('#chord')).toHaveText('—');
   }
 
   const video = page.locator('#camera');
