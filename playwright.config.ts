@@ -21,11 +21,27 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /camera-denied/,
       use: {
         ...devices['Desktop Chrome'],
         permissions: ['camera'],
         launchOptions: {
           args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+        },
+      },
+    },
+    {
+      // Fake camera present, but camera permission blocked (a real NotAllowedError;
+      // headless Chromium reports NotSupportedError instead).
+      name: 'firefox-denied',
+      testMatch: /camera-denied\.spec\.ts/,
+      use: {
+        ...devices['Desktop Firefox'],
+        launchOptions: {
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'permissions.default.camera': 2,
+          },
         },
       },
     },
