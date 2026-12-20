@@ -12,7 +12,7 @@ function trackForeignRequests(page: Page, baseURL: string) {
   return foreign;
 }
 
-test('start screen explains how to play', async ({ page }) => {
+test('start screen explains how to play', async ({ page }, testInfo) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'AirStrings' })).toBeVisible();
   await expect(page.getByText('Left hand')).toBeVisible();
@@ -27,6 +27,7 @@ test('start screen explains how to play', async ({ page }) => {
     await expect(legend.getByRole('row', { name: `${chord} ${pose}` })).toBeVisible();
   }
   await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
+  await page.screenshot({ path: testInfo.outputPath('start.png') });
 });
 
 test('Start shows the mirrored camera full screen and starts tracking', async ({
