@@ -2,17 +2,17 @@
 // Runs MediaPipe HandLandmarker off the main thread, so inference never
 // blocks drawing. Protocol: see WorkerRequest / WorkerReply.
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { preferredDelegate, webglRenderer } from './delegate';
+import { preferredDelegate, webglRenderer, type Delegate } from './delegate';
 import type { Detections } from './handTracker';
 
 export type WorkerRequest =
-  | { type: 'init'; wasmPath: string; modelPath: string }
+  | { type: 'init'; wasmPath: string; modelPath: string; delegate: Delegate | null }
   | { type: 'frame'; bitmap: ImageBitmap; t: number }
   /** Test hook: make the next frame fail as if inference threw. */
   | { type: 'fail-next-frame' };
 
 export type WorkerReply =
-  | { type: 'ready'; delegate: 'GPU' | 'CPU'; renderer: string | null }
+  | { type: 'ready'; delegate: Delegate; renderer: string | null }
   | { type: 'error'; message: string }
   | { type: 'result'; t: number; detections: Detections };
 
@@ -32,14 +32,14 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     try {
       // `true`: the ES-module flavour of the WASM loader, which works in a module worker.
       const fileset = await FilesetResolver.forVisionTasks(data.wasmPath, true);
-      const create = (delegate: 'GPU' | 'CPU') =>
+      const create = (delegate: Delegate) =>
         HandLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: data.modelPath, delegate },
           runningMode: 'VIDEO',
           numHands: 2,
         });
       const renderer = webglRenderer();
-      let delegate = preferredDelegate(renderer);
+      let delegate = preferredDelegate(renderer, data.delegate);
       landmarker =
         delegate === 'GPU'
           ? await create('GPU').catch(() => create((delegate = 'CPU')))

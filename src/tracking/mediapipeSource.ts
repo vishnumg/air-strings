@@ -1,4 +1,5 @@
 import type { HandsFrame, Viewport } from '../types';
+import type { Delegate } from './delegate';
 import type { HandSource } from './handSource';
 import { HandTracker } from './handTracker';
 import type { WorkerReply, WorkerRequest } from './landmarker.worker';
@@ -11,12 +12,14 @@ import type { WorkerReply, WorkerRequest } from './landmarker.worker';
 export class MediaPipeSource implements HandSource {
   private readonly tracker = new HandTracker();
   /** Which MediaPipe delegate the worker runs, once started. */
-  delegate: 'GPU' | 'CPU' | null = null;
+  delegate: Delegate | null = null;
   private worker: Worker | null = null;
 
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly viewport: () => Viewport,
+    /** Force a delegate instead of choosing by WebGL renderer (`?delegate=`). */
+    private readonly delegateOverride: Delegate | null = null,
   ) {}
 
   async start(onFrame: (frame: HandsFrame) => void, onFail: (err: Error) => void): Promise<void> {
@@ -42,6 +45,7 @@ export class MediaPipeSource implements HandSource {
         type: 'init',
         wasmPath: asset('mediapipe/wasm'),
         modelPath: asset('models/hand_landmarker.task'),
+        delegate: this.delegateOverride,
       });
     }).catch((err: unknown) => {
       worker.terminate();

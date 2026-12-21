@@ -3,6 +3,7 @@ import { AudioEngine } from './audio/engine';
 import { emptyScene, noteOf, step, type Scene } from './interaction/scene';
 import { render } from './render/renderer';
 import { CameraError, startCamera } from './render/video';
+import { delegateOverride } from './tracking/delegate';
 import type { HandSource } from './tracking/handSource';
 import { MediaPipeSource } from './tracking/mediapipeSource';
 import { ScriptedSource, type ScriptedFrame } from './tracking/scriptedSource';
@@ -14,7 +15,10 @@ const video = document.querySelector<HTMLVideoElement>('#camera')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 const banner = document.querySelector<HTMLElement>('#banner')!;
 const ctx = canvas.getContext('2d')!;
-const scripted = new URLSearchParams(location.search).get('hands') === 'scripted';
+const params = new URLSearchParams(location.search);
+const scripted = params.get('hands') === 'scripted';
+// ?delegate=cpu|gpu forces the MediaPipe delegate, to compare them on a device.
+const forcedDelegate = delegateOverride(params.get('delegate'));
 
 let viewport: Viewport = { width: window.innerWidth, height: window.innerHeight };
 let scene: Scene = emptyScene();
@@ -42,7 +46,9 @@ async function start(): Promise<void> {
   topBar.show();
   requestAnimationFrame(frame);
 
-  source = scripted ? new ScriptedSource() : new MediaPipeSource(video, () => viewport);
+  source = scripted
+    ? new ScriptedSource()
+    : new MediaPipeSource(video, () => viewport, forcedDelegate);
   try {
     await source.start(onHands, (err) => {
       console.warn('Hand tracking stopped', err);

@@ -10,16 +10,18 @@ export function pill(ctx: CanvasRenderingContext2D, at: Vec2, text: string, colo
   const height = 26;
   const x = at.x - width / 2;
   const y = at.y - 30 - height;
-  ctx.fillStyle = 'rgba(8, 10, 14, 0.72)';
   ctx.strokeStyle = colour;
-  ctx.lineWidth = 1.5;
-  ctx.shadowColor = colour;
-  ctx.shadowBlur = 10;
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, height / 2);
+  // A faint wide outline for the glow (no shadowBlur: see glow.ts).
+  ctx.globalAlpha = 0.2;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(8, 10, 14, 0.72)';
+  ctx.lineWidth = 1.5;
   ctx.fill();
   ctx.stroke();
-  ctx.shadowBlur = 0;
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

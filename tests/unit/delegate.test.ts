@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { preferredDelegate } from '../../src/tracking/delegate';
+import { delegateOverride, preferredDelegate } from '../../src/tracking/delegate';
 
 describe('preferredDelegate', () => {
   it('uses the GPU on hardware WebGL', () => {
@@ -25,5 +25,22 @@ describe('preferredDelegate', () => {
       ),
     ).toBe('CPU');
     expect(preferredDelegate(null)).toBe('CPU');
+  });
+});
+
+describe('the ?delegate= override', () => {
+  it('wins over the renderer check either way', () => {
+    expect(preferredDelegate('llvmpipe (LLVM 15.0.7, 256 bits)', 'GPU')).toBe('GPU');
+    expect(preferredDelegate('Mesa Intel(R) UHD Graphics 620 (KBL GT2)', 'CPU')).toBe('CPU');
+    expect(preferredDelegate(null, 'GPU')).toBe('GPU');
+  });
+
+  it('accepts cpu or gpu in any case and ignores anything else', () => {
+    expect(delegateOverride('gpu')).toBe('GPU');
+    expect(delegateOverride('CPU')).toBe('CPU');
+    expect(delegateOverride('Gpu')).toBe('GPU');
+    expect(delegateOverride(null)).toBeNull();
+    expect(delegateOverride('')).toBeNull();
+    expect(delegateOverride('webgpu')).toBeNull();
   });
 });
