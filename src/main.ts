@@ -26,6 +26,8 @@ let hands: HandsFrame | null = null;
 let audio: AudioEngine | null = null;
 let source: HandSource | null = null;
 const counts = { renderFrames: 0, handFrames: 0, plucks: 0 };
+/** Names of the last few notes plucked, oldest first (for tests and the clip e2e summary). */
+const recentNotes: string[] = [];
 
 const topBar = new TopBar((muted) => audio?.setMuted(muted));
 const startScreen = new StartScreen(() => void start());
@@ -79,6 +81,8 @@ function onHands(frame: HandsFrame): void {
   for (const event of result.events) {
     if (event.type !== 'pluck') continue;
     counts.plucks++;
+    recentNotes.push(event.note.name);
+    if (recentNotes.length > 64) recentNotes.shift();
     audio?.pluck(event.note.freq, event.pluck.velocity);
   }
 }
@@ -125,6 +129,7 @@ Object.assign(window, {
       })),
       viewport,
       ...counts,
+      recentNotes: [...recentNotes],
       audioPeak: audio?.peak() ?? 0,
     }),
     failTracking: () => {

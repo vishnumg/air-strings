@@ -46,11 +46,59 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck`   | TypeScript, no output                                                                                            |
 | `npm test`            | Unit tests (Vitest)                                                                                              |
 | `npm run e2e`         | Browser tests (Playwright, Chromium with a fake camera). First run `npx playwright install --with-deps chromium` |
+| `npm run e2e:clip`    | Replay your own webcam clip through the real model (local only, see below)                                       |
 
 Open `http://localhost:5173/?hands=scripted` to replace hand tracking with
 scripted input: `window.__airstrings.pushHands({ hands: [...] })` feeds hands
 in screen pixels, and `window.__airstrings.state()` reads the app's state.
 The end-to-end tests drive the app this way.
+
+## Testing with your own webcam clip
+
+`npm run e2e:clip` replays a recording of yourself playing through the real
+hand model, as Chrome's camera, on your own machine and GPU:
+
+```sh
+npm run e2e:clip -- ~/Videos/Webcam/2026-12-21-151813.webm             # headed, auto delegate
+npm run e2e:clip -- ~/Videos/Webcam/2026-12-21-151813.webm --delegate gpu
+npm run e2e:clip -- ~/Videos/Webcam/2026-12-21-151813.webm --headless  # software WebGL, CPU delegate
+```
+
+Record a clip in which you pinch with both hands to place a string, then strum it.
+The script (`scripts/clip-e2e.mjs`) converts the clip to a 30 fps MJPEG file
+(at most 1280 px wide, not mirrored: the app mirrors itself) in a temp directory
+outside the repo, runs `tests/e2e/clip.spec.ts` with
+`--use-file-for-fake-video-capture` pointing at it, and deletes the file
+afterwards. It uses your system `ffmpeg` if there is one (`sudo apt install ffmpeg`),
+otherwise the `ffmpeg-static` devDependency. Chrome loops the file, so the test
+waits for the model to load and then watches one whole pass. It passes if at least
+one string is placed and plucked, the app draws on every display refresh, and
+refreshes stay above 50/s. Whether it passes or fails, it prints a summary and saves
+`test-results/clip/summary.json`, plus screenshots at 25/50/75% of the pass and at the end:
+
+```json
+{
+  "delegate": "GPU",
+  "requestedDelegate": "auto",
+  "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) Graphics (ADL GT2), OpenGL 4.6)",
+  "clipSeconds": 9.4,
+  "seconds": 9.41,
+  "refreshesPerSec": 59.9,
+  "rendersPerSec": 59.9,
+  "handFramesPerSec": 29.7,
+  "maxFrameGapMs": 21,
+  "stringsPlaced": 1,
+  "strings": ["E3"],
+  "plucks": 3,
+  "notes": ["E3", "E3", "E3"],
+  "screenshots": "test-results/clip"
+}
+```
+
+(Illustrative values.) Without a clip, the spec is skipped, so CI and `npm run e2e` skip it.
+
+**Never commit a clip or its conversion: this repository is public.** Keep clips
+outside the repo; `.gitignore` also ignores `*.webm`, `*.mjpeg` and `*.y4m` as a safety net.
 
 ## Deploy
 
