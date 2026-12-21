@@ -13,6 +13,7 @@ export default defineConfig({
         {
           src: 'node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.*',
           dest: 'mediapipe/wasm',
+          rename: { stripBase: true },
         },
       ],
     }),

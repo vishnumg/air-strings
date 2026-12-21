@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AirStrings</title>
+  </head>
+  <body>
+    <video id="camera" playsinline muted></video>
+    <canvas id="stage"></canvas>
+
+    <header id="top-bar" hidden>
+      <span class="title">AirStrings</span>
+      <span class="spacer"></span>
+      <span class="live" data-testid="live">
+        <span class="live-dot" data-status="off"></span>
+        <span>live</span>
+      </span>
+      <button
+        id="mute"
+        type="button"
+        aria-label="Mute"
+        aria-pressed="false"
+        data-testid="mute"
+      ></button>
+    </header>
+
+    <p id="banner" role="alert" hidden></p>
+
+    <main id="start-screen">
+      <h1>AirStrings</h1>
+      <p class="intro">
+        Draw strings in the air by pinching with both hands, then strum them with your fingertips.
+        Your camera stays on this device.
+      </p>
+      <p id="problem" role="alert" hidden></p>
+      <button id="start" type="button">Start</button>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
