@@ -13,6 +13,7 @@ export type AppState = {
   renderFrames: number;
   handFrames: number;
   plucks: number;
+  recentNotes: string[];
   audioPeak: number;
 };
 

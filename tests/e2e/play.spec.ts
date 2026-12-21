@@ -94,6 +94,7 @@ test('swiping a fingertip across a string plucks it and sound comes out (criteri
   await push(page, [openHand(0, { x: 600, y: 450 })]);
   const s = await state(page);
   expect(s.plucks).toBe(4); // index, middle, ring and little all crossed
+  expect(s.recentNotes).toEqual(Array(4).fill(s.strings[0]!.note));
   await expect.poll(async () => (await state(page)).audioPeak).toBeGreaterThan(0.01);
   await screenshot(page, '10-plucked');
 });

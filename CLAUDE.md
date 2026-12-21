@@ -13,6 +13,7 @@ npm run build                                  # tsc + vite build → dist/
 npm run build:pages                            # same, with base /air-strings/ for GitHub Pages
 npx playwright install --with-deps chromium    # once
 npm run e2e                                    # builds, serves on :4173, runs Playwright
+npm run e2e:clip -- <video> [--delegate cpu|gpu] [--headless]  # local only, see below
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of the above. Screenshots from e2e go
@@ -21,6 +22,22 @@ to `test-results/screenshots/`.
 Deploy: `.github/workflows/pages.yml` publishes `npm run build:pages` to
 https://vishnumg.github.io/air-strings/ on push to `main` (only `main` deploys).
 Needs the one-time repo setting Settings → Pages → Source: GitHub Actions.
+
+## Testing with your own webcam clip
+
+`npm run e2e:clip -- ~/Videos/Webcam/clip.webm` (`scripts/clip-e2e.mjs`) converts a
+recorded clip with ffmpeg (system, else the `ffmpeg-static` devDependency) to a 30 fps
+MJPEG in a temp dir, runs the `clip` Playwright project (`tests/e2e/clip.spec.ts`) with
+Chrome's `--use-file-for-fake-video-capture` on it, then deletes it. Headed by default,
+so it measures the real GPU. The spec skips unless `AIRSTRINGS_CLIP_FILE` is set (CI,
+`npm run e2e`). It watches one whole pass of the looping clip after the model loads,
+asserts a string placed and plucked, renders == refreshes and refreshes > 50/s, and
+always prints a JSON summary (also `test-results/clip/summary.json`, with screenshots):
+`{"delegate":"GPU","gpuRenderer":"ANGLE (...)","refreshesPerSec":59.9,"rendersPerSec":59.9,
+"handFramesPerSec":29.7,"maxFrameGapMs":21,"stringsPlaced":1,"plucks":3,"notes":["E3",...]}`.
+Never commit a clip or its conversion: the repo is public (`.gitignore` has `*.webm`,
+`*.mjpeg`, `*.y4m`). Without real hands (e.g. a synthetic `testsrc2` clip) the hand
+assertions fail but handFrames > 0 shows the pipeline works.
 
 ## Layout
 

@@ -31,7 +31,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(frameRate|pages)\.spec\.ts/,
+      testIgnore: /(frameRate|pages|clip)\.spec\.ts/,
       use: chromium,
     },
     {
@@ -41,6 +41,23 @@ export default defineConfig({
       dependencies: ['chromium', 'pages'],
       fullyParallel: false,
       use: chromium,
+    },
+    {
+      // `npm run e2e:clip -- <video>` (scripts/clip-e2e.mjs): replays a local webcam clip
+      // as the camera. Skipped unless AIRSTRINGS_CLIP_FILE is set.
+      name: 'clip',
+      testMatch: /clip\.spec\.ts/,
+      use: {
+        ...chromium,
+        launchOptions: {
+          args: [
+            ...chromium.launchOptions.args,
+            ...(process.env.AIRSTRINGS_CLIP_FILE
+              ? [`--use-file-for-fake-video-capture=${process.env.AIRSTRINGS_CLIP_FILE}`]
+              : []),
+          ],
+        },
+      },
     },
     {
       name: 'pages',
