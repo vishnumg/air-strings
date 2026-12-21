@@ -1,21 +1,17 @@
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { distance, midpoint, type Hand, type HandsFrame, type Vec2, type Viewport } from '../types';
-import { toScreen, type HandSource } from './handSource';
-import { OneEuroFilter } from './oneEuro';
-import { nextPinching } from './pinch';
+import type { HandsFrame, Viewport } from '../types';
+import type { HandSource } from './handSource';
+import { HandTracker } from './handTracker';
+import type { WorkerReply, WorkerRequest } from './landmarker.worker';
 
-const WASM_PATH = `${import.meta.env.BASE_URL}mediapipe/wasm`;
-const MODEL_PATH = `${import.meta.env.BASE_URL}models/hand_landmarker.task`;
-
-const WRIST = 0;
-const MIDDLE_MCP = 9;
-const TIP_LANDMARKS = [4, 8, 12, 16, 20];
-
-type Track = { filters: Map<number, [OneEuroFilter, OneEuroFilter]>; pinching: boolean };
-
-/** MediaPipe HandLandmarker on the live camera, run once per new video frame. */
+/**
+ * Hand tracking on the live camera. Inference runs in a Web Worker; this side
+ * sends it one ImageBitmap per new video frame, dropping frames while an
+ * inference is in flight, and turns results into Hands.
+ */
 export class MediaPipeSource implements HandSource {
-  private tracks: (Track | null)[] = [null, null];
+  private readonly tracker = new HandTracker();
+  /** Which MediaPipe delegate the worker runs, once started. */
+  delegate: 'GPU' | 'CPU' | null = null;
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -23,65 +19,63 @@ export class MediaPipeSource implements HandSource {
   ) {}
 
   async start(onFrame: (frame: HandsFrame) => void): Promise<void> {
-    const fileset = await FilesetResolver.forVisionTasks(WASM_PATH);
-    const create = (delegate: 'GPU' | 'CPU') =>
-      HandLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: MODEL_PATH, delegate },
-        runningMode: 'VIDEO',
-        numHands: 2,
+    const worker = new Worker(new URL('./landmarker.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    const send = (message: WorkerRequest, transfer: Transferable[] = []) =>
+      worker.postMessage(message, transfer);
+    // The worker's own URL is under assets/, so give it absolute asset URLs.
+    const asset = (path: string) =>
+      new URL(`${import.meta.env.BASE_URL}${path}`, document.baseURI).href;
+
+    await new Promise<void>((resolve, reject) => {
+      worker.onerror = (e) => reject(new Error(`Tracking worker failed: ${e.message}`));
+      worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+        if (data.type === 'ready') {
+          this.delegate = data.delegate;
+          resolve();
+        } else if (data.type === 'error') reject(new Error(data.message));
+      };
+      send({
+        type: 'init',
+        wasmPath: asset('mediapipe/wasm'),
+        modelPath: asset('models/hand_landmarker.task'),
       });
-    const landmarker = await create('GPU').catch(() => create('CPU'));
+    }).catch((err: unknown) => {
+      worker.terminate();
+      throw err;
+    });
+
+    let busy = false;
+    worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+      if (data.type !== 'result') return;
+      busy = false;
+      const video = { width: this.video.videoWidth, height: this.video.videoHeight };
+      const hands = this.tracker.update(data.detections, video, this.viewport(), data.t);
+      onFrame({ t: data.t, hands });
+    };
+    worker.onerror = (e) => console.error('Tracking worker error', e.message);
 
     let lastVideoTime = -1;
-    const tick = () => {
-      if (this.video.readyState >= 2 && this.video.currentTime !== lastVideoTime) {
-        lastVideoTime = this.video.currentTime;
-        const t = performance.now();
-        const result = landmarker.detectForVideo(this.video, t);
-        onFrame({ t, hands: this.toHands(result, t) });
-      }
+    const tick = async () => {
       schedule();
+      const { video } = this;
+      if (busy || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+      busy = true;
+      lastVideoTime = video.currentTime;
+      const t = performance.now();
+      try {
+        const bitmap = await createImageBitmap(video);
+        send({ type: 'frame', bitmap, t }, [bitmap]);
+      } catch (err) {
+        busy = false;
+        console.warn('Could not capture a camera frame', err);
+      }
     };
     const schedule = () =>
       'requestVideoFrameCallback' in this.video
-        ? this.video.requestVideoFrameCallback(tick)
-        : requestAnimationFrame(tick);
+        ? this.video.requestVideoFrameCallback(() => void tick())
+        : requestAnimationFrame(() => void tick());
     schedule();
-  }
-
-  private toHands(result: ReturnType<HandLandmarker['detectForVideo']>, t: number): Hand[] {
-    const video = { width: this.video.videoWidth, height: this.video.videoHeight };
-    const viewport = this.viewport();
-    const seen: Hand[] = [];
-    result.landmarks.forEach((landmarks, i) => {
-      // Handedness keeps each hand's smoothing and pinch state stable across frames.
-      const side = result.handedness[i]?.[0]?.categoryName;
-      let id: 0 | 1 = side === 'Left' ? 0 : 1;
-      if (seen.some((h) => h.id === id)) id = id === 0 ? 1 : 0;
-      const track = (this.tracks[id] ??= { filters: new Map(), pinching: false });
-
-      const point = (index: number): Vec2 => {
-        const raw = toScreen(landmarks[index]!, video, viewport);
-        let filters = track.filters.get(index);
-        if (!filters) {
-          filters = [new OneEuroFilter(), new OneEuroFilter()];
-          track.filters.set(index, filters);
-        }
-        return { x: filters[0].filter(raw.x, t), y: filters[1].filter(raw.y, t) };
-      };
-      const tips = TIP_LANDMARKS.map(point);
-      const handSize = Math.max(1, distance(point(WRIST), point(MIDDLE_MCP)));
-      track.pinching = nextPinching(track.pinching, distance(tips[0]!, tips[1]!) / handSize);
-      seen.push({
-        id,
-        tips,
-        pinching: track.pinching,
-        pinchPoint: midpoint(tips[0]!, tips[1]!),
-        handSize,
-      });
-    });
-    // A hand that left the view starts afresh when it comes back.
-    for (const id of [0, 1] as const) if (!seen.some((h) => h.id === id)) this.tracks[id] = null;
-    return seen;
   }
 }

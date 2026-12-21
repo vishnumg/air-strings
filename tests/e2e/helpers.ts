@@ -5,6 +5,7 @@ export type AppState = {
   screen: 'start' | 'starting' | 'problem' | 'hidden';
   problem: string | null;
   live: 'off' | 'live' | 'error';
+  trackingDelegate: 'GPU' | 'CPU' | null;
   muted: boolean;
   gesture: 'idle' | 'drawing';
   provisionalNote: string | null;

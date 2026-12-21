@@ -95,6 +95,7 @@ Object.assign(window, {
       screen: startScreen.state,
       problem: startScreen.problemKind,
       live: topBar.live,
+      trackingDelegate: source instanceof MediaPipeSource ? source.delegate : null,
       muted: topBar.muted,
       gesture: scene.gesture.kind,
       provisionalNote:

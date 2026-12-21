@@ -6,7 +6,11 @@ test('the real hand model loads from this site and runs on the fake camera', asy
   const errors: string[] = [];
   const external: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // MediaPipe logs informational lines ("INFO: Created TensorFlow Lite XNNPACK delegate") as errors.
+  page.on(
+    'console',
+    (m) => m.type() === 'error' && !m.text().startsWith('INFO:') && errors.push(m.text()),
+  );
   page.on('request', (r) => {
     if (!r.url().startsWith('http://localhost')) external.push(r.url());
   });

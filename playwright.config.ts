@@ -2,6 +2,18 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
 
+const chromium = {
+  ...devices['Desktop Chrome'],
+  viewport: { width: 1280, height: 720 },
+  launchOptions: {
+    args: [
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
+  },
+};
+
 export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: 'test-results/artifacts',
@@ -16,17 +28,16 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1280, height: 720 },
-        launchOptions: {
-          args: [
-            '--use-fake-ui-for-media-stream',
-            '--use-fake-device-for-media-stream',
-            '--autoplay-policy=no-user-gesture-required',
-          ],
-        },
-      },
+      testIgnore: /frameRate\.spec\.ts/,
+      use: chromium,
+    },
+    {
+      // Timing-sensitive: runs alone, after the rest.
+      name: 'frame-rate',
+      testMatch: /frameRate\.spec\.ts/,
+      dependencies: ['chromium'],
+      fullyParallel: false,
+      use: chromium,
     },
   ],
   webServer: {

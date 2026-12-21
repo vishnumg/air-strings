@@ -138,31 +138,3 @@ test('mute silences output and toggles the icon (criterion 20)', async ({ page }
   await push(page, [openHand(0, { x: 600, y: 350 })]);
   await expect.poll(async () => (await state(page)).audioPeak).toBeGreaterThan(0.01);
 });
-
-test('drawing keeps the display refresh rate while no tracking frames arrive (criterion 21)', async ({
-  page,
-}) => {
-  await push(page, [openHand(0, { x: 600, y: 300 })]);
-  const result = await page.evaluate(async () => {
-    // Count display refreshes independently of the app, over the same second.
-    let refreshes = 0;
-    let counting = true;
-    const count = () => {
-      refreshes++;
-      if (counting) requestAnimationFrame(count);
-    };
-    const before = window.__airstrings.state();
-    requestAnimationFrame(count);
-    await new Promise((r) => setTimeout(r, 1000));
-    counting = false;
-    const after = window.__airstrings.state();
-    return {
-      refreshes,
-      renders: after.renderFrames - before.renderFrames,
-      handFrames: after.handFrames - before.handFrames,
-    };
-  });
-  expect(result.handFrames).toBe(0);
-  expect(result.refreshes).toBeGreaterThan(0);
-  expect(result.renders).toBeGreaterThanOrEqual(result.refreshes - 2);
-});
