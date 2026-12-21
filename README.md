@@ -7,7 +7,9 @@ to pluck it. Longer strings play lower notes, snapped to C major pentatonic.
 Everything runs in your browser: hand tracking (MediaPipe HandLandmarker) and
 sound (Karplus–Strong synthesis) happen on your machine, and the camera feed
 never leaves it. The tracking model and its WASM runtime are served from this
-app, so nothing is fetched from Google at run time.
+app, so nothing is fetched from Google at run time. Tracking runs in a Web
+Worker (GPU-accelerated when WebGL is hardware-backed), so drawing keeps your
+display's frame rate even when tracking is slower.
 
 ## How to play
 

@@ -20,8 +20,10 @@ to `test-results/screenshots/`.
 ## Layout
 
 - `src/types.ts`: shared `Vec2`, `Hand`, `HandsFrame`, `Viewport`.
-- `src/tracking/`: hand input. `HandSource` interface; `MediaPipeSource` (real),
-  `ScriptedSource` (`?hands=scripted`, for tests); pinch hysteresis; One-Euro smoothing.
+- `src/tracking/`: hand input. `HandSource` interface; `ScriptedSource` (`?hands=scripted`,
+  for tests); `MediaPipeSource` (real) sends camera ImageBitmaps to `landmarker.worker.ts`,
+  which runs HandLandmarker; `HandTracker` (pure) turns detections into Hands with stable
+  ids, One-Euro smoothing and pinch hysteresis.
 - `src/interaction/`: the pure `step(scene, frame, viewport) → { scene, events }`
   (drawing, placing, strumming). All game logic lives here.
 - `src/music/notes.ts`: string length → note. Notes are computed from length, never stored.
@@ -35,8 +37,14 @@ to `test-results/screenshots/`.
   reads): pass time in through `HandsFrame.t`. Unit-test them in `tests/unit/`.
 - Coordinates everywhere after tracking are canvas CSS px, already mirrored.
 - The glow (`render/envelope.ts`) and the sound share `DECAY_TAU`; change it in one place.
+- Never run inference on the main thread: drawing must keep the display rate
+  (`tests/e2e/frameRate.spec.ts`, its own Playwright project, checks this with the real model).
 - `public/models/hand_landmarker.task` is the committed MediaPipe model; the WASM
-  runtime is copied from `node_modules` by `vite.config.ts`. Don't load either from a CDN.
+  runtime (`vision_wasm_module_internal.*`, the ES-module flavour the module worker
+  needs) is copied from `node_modules` by `vite.config.ts`. Don't load either from a CDN.
+  The worker gets absolute asset URLs from the page, since its own URL is under `assets/`.
+- Headless Chromium has only software WebGL, so tracking there uses the CPU delegate
+  (`tracking/delegate.ts`); GPU on real hardware can't be checked in CI.
 - Pin `@mediapipe/tasks-vision` exactly; the WASM and JS must match.
 - TypeScript is pinned to 6.0.x because typescript-eslint doesn't support 7 yet.
 - New UI: give e2e tests a role/label or `data-testid` to find it, and expose

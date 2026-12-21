@@ -42,6 +42,11 @@ or reuses the one above). For a by-hand look, write a short Playwright script:
   unmuted pluck), `renderFrames`, `handFrames`, `live`, `screen`, `problem`.
 - Real model: open `/` without `?hands`, press Start, wait (up to ~60 s) for
   `data-status="live"` and `handFrames` to rise. Check no requests leave localhost.
+  `state().trackingDelegate` says GPU or CPU (CPU in headless: software WebGL).
+- Frame rate: with the real model running, count rAF callbacks in the page over a
+  few seconds and compare with `renderFrames` and `handFrames` deltas; renders should
+  match refreshes (~60/s) and hand frames be fewer. `npm run e2e` does this in the
+  `frame-rate` project and prints `real model, per second: {...}`.
 
 ## Evidence
 
