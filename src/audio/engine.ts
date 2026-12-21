@@ -49,7 +49,7 @@ export class AudioEngine {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const gain = ctx.createGain();
-    gain.gain.value = 0.5;
+    gain.gain.value = 0.3;
     source.connect(gain).connect(this.bus);
     source.onended = () => {
       const i = this.voices.indexOf(source);

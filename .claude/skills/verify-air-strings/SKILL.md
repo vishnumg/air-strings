@@ -10,8 +10,9 @@ description: Check AirStrings in headless Chromium the way a player would (start
 ```sh
 npm ci
 npx playwright install --with-deps chromium
-npm run build && npx vite preview --port 4173 --strictPort > /tmp/air-strings-preview.log 2>&1 &
-echo $! > /tmp/air-strings-preview.pid
+npm run build
+node node_modules/vite/bin/vite.js preview --port 4173 --strictPort > /tmp/air-strings-preview.log 2>&1 &
+echo $! > /tmp/air-strings-preview.pid   # the server itself, so cleanup kills only it
 ```
 
 Ready when `curl -sf http://localhost:4173/ > /dev/null` succeeds.
