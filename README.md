@@ -4,6 +4,8 @@ Play virtual strings in the air in front of your webcam. Pinch with both hands t
 draw a string between them, let go to place it, then swipe a fingertip across it
 to pluck it. Longer strings play lower notes, snapped to C major pentatonic.
 
+**Play it at https://vishnumg.github.io/air-strings/**
+
 Everything runs in your browser: hand tracking (MediaPipe HandLandmarker) and
 sound (Karplus–Strong synthesis) happen on your machine, and the camera feed
 never leaves it. The tracking model and its WASM runtime are served from this
@@ -34,17 +36,28 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-| Command             | What it does                                                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`       | Dev server with hot reload                                                                                       |
-| `npm run build`     | Type-check and build to `dist/`                                                                                  |
-| `npm run preview`   | Serve the built `dist/` on http://localhost:4173                                                                 |
-| `npm run lint`      | ESLint and Prettier check (`npm run format` fixes formatting)                                                    |
-| `npm run typecheck` | TypeScript, no output                                                                                            |
-| `npm test`          | Unit tests (Vitest)                                                                                              |
-| `npm run e2e`       | Browser tests (Playwright, Chromium with a fake camera). First run `npx playwright install --with-deps chromium` |
+| Command               | What it does                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`         | Dev server with hot reload                                                                                       |
+| `npm run build`       | Type-check and build to `dist/`                                                                                  |
+| `npm run build:pages` | Same, for GitHub Pages: assets served under `/air-strings/` (`BASE_PATH=/air-strings/`)                          |
+| `npm run preview`     | Serve the built `dist/` on http://localhost:4173                                                                 |
+| `npm run lint`        | ESLint and Prettier check (`npm run format` fixes formatting)                                                    |
+| `npm run typecheck`   | TypeScript, no output                                                                                            |
+| `npm test`            | Unit tests (Vitest)                                                                                              |
+| `npm run e2e`         | Browser tests (Playwright, Chromium with a fake camera). First run `npx playwright install --with-deps chromium` |
 
 Open `http://localhost:5173/?hands=scripted` to replace hand tracking with
 scripted input: `window.__airstrings.pushHands({ hands: [...] })` feeds hands
 in screen pixels, and `window.__airstrings.state()` reads the app's state.
 The end-to-end tests drive the app this way.
+
+## Deploy
+
+`.github/workflows/pages.yml` builds with `npm run build:pages` and publishes
+`dist/` to GitHub Pages on every push to `main` (or by hand from the Actions tab).
+Only code on `main` is deployed. One-time setup: in the repository's
+**Settings → Pages**, set **Source** to **GitHub Actions**.
+
+`npm run e2e` also checks the Pages build: its `pages` project serves it under
+`/air-strings/` on port 4174 and runs the real model there.
