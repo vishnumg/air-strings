@@ -2,7 +2,7 @@
 // slower. Runs in its own Playwright project, after the others, so parallel
 // tests don't starve the CPU and distort the rates.
 import { expect, test, type Page } from '@playwright/test';
-import { openHand, push, startScripted, state } from './helpers';
+import { drawString, openHand, push, startScripted, state } from './helpers';
 
 type Rates = {
   seconds: number;
@@ -83,4 +83,68 @@ test('with no hand frames arriving at all, drawing keeps the refresh rate', asyn
   expect(r.handFrames).toBe(0);
   expect(r.refreshes).toBeGreaterThan(30);
   expect(r.renders).toBeGreaterThanOrEqual(r.refreshes - 2);
+});
+
+// The reported machine: 1515×1065 CSS px at devicePixelRatio 2 (≈3030×2130 device px).
+// Glow drawn with Canvas 2D shadowBlur cost a near full-screen blur per string per frame
+// there, so each placed string cut the frame rate (6 renders/s with a few strings).
+test.describe('at 2× device pixels', () => {
+  test.use({ viewport: { width: 1515, height: 1065 }, deviceScaleFactor: 2 });
+
+  /**
+   * Median ms per app frame, including rasterising the canvas: every rAF callback is
+   * timed, and a 1-pixel readback forces the frame's drawing to finish inside it.
+   */
+  function drawCost(page: Page, frames: number): Promise<number> {
+    return page.evaluate(async (frames) => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
+      const ctx = canvas.getContext('2d')!;
+      const raf = window.requestAnimationFrame;
+      const times: number[] = [];
+      await new Promise<void>((done) => {
+        window.requestAnimationFrame = (cb) =>
+          raf((t) => {
+            const t0 = performance.now();
+            cb(t);
+            ctx.getImageData(0, 0, 1, 1);
+            times.push(performance.now() - t0);
+            if (times.length >= frames) done();
+          });
+      });
+      window.requestAnimationFrame = raf;
+      times.sort((a, b) => a - b);
+      return times[Math.floor(times.length / 2)]!;
+    }, frames);
+  }
+
+  test('eight long placed strings cost about the same per frame as none, and keep the refresh rate', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await startScripted(page);
+    const empty = await drawCost(page, 20);
+
+    // Eight long diagonals, each spanning most of the screen.
+    for (let i = 0; i < 8; i++)
+      await drawString(page, { x: 60 + i * 45, y: 60 }, { x: 1455 - i * 45, y: 1005 });
+    expect((await state(page)).strings).toHaveLength(8);
+    const eight = await drawCost(page, 20);
+    const r = await measure(page, 2000);
+
+    const result = { emptyMs: +empty.toFixed(1), eightMs: +eight.toFixed(1), ...perSecond(r) };
+    console.log('8 strings at 2×:', JSON.stringify(result));
+    await testInfo.attach('eight-strings.json', {
+      body: JSON.stringify(result),
+      contentType: 'application/json',
+    });
+
+    // Headless rasterises in software, so absolute costs are high: eight strings take
+    // ~15 ms (~27 ms on 2 cores) with layered-stroke glow, ~450 ms with shadowBlur (~55 ms
+    // per string). The margin leaves room for slow CI machines and still fails if even
+    // one string uses shadowBlur.
+    expect(eight).toBeLessThan(2 * empty + 50);
+    // Software raster on a 1–2 core runner manages ~30/s here; shadowBlur gave ~2.5/s.
+    expect(perSecond(r).refreshes).toBeGreaterThan(20);
+    expect(r.renders).toBeGreaterThanOrEqual(r.refreshes - 2);
+  });
 });
