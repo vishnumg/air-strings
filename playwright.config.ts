@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
+// The GitHub Pages build, served under its subpath like https://vishnumg.github.io/air-strings/.
+const PAGES_PORT = 4174;
+const PAGES_BASE = '/air-strings/';
 
 const chromium = {
   ...devices['Desktop Chrome'],
@@ -28,22 +31,36 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /frameRate\.spec\.ts/,
+      testIgnore: /(frameRate|pages)\.spec\.ts/,
       use: chromium,
     },
     {
       // Timing-sensitive: runs alone, after the rest.
       name: 'frame-rate',
       testMatch: /frameRate\.spec\.ts/,
-      dependencies: ['chromium'],
+      dependencies: ['chromium', 'pages'],
       fullyParallel: false,
       use: chromium,
     },
+    {
+      name: 'pages',
+      testMatch: /pages\.spec\.ts/,
+      use: { ...chromium, baseURL: `http://localhost:${PAGES_PORT}${PAGES_BASE}` },
+    },
   ],
-  webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      command: `npx vite build --outDir dist-pages && npx vite preview --outDir dist-pages --port ${PAGES_PORT} --strictPort --bypass-lock`,
+      env: { BASE_PATH: PAGES_BASE },
+      url: `http://localhost:${PAGES_PORT}${PAGES_BASE}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

@@ -10,12 +10,17 @@ npm install
 npm run dev                                    # http://localhost:5173
 npm run lint && npm run typecheck && npm test  # fast checks
 npm run build                                  # tsc + vite build → dist/
+npm run build:pages                            # same, with base /air-strings/ for GitHub Pages
 npx playwright install --with-deps chromium    # once
 npm run e2e                                    # builds, serves on :4173, runs Playwright
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of the above. Screenshots from e2e go
 to `test-results/screenshots/`.
+
+Deploy: `.github/workflows/pages.yml` publishes `npm run build:pages` to
+https://vishnumg.github.io/air-strings/ on push to `main` (only `main` deploys).
+Needs the one-time repo setting Settings → Pages → Source: GitHub Actions.
 
 ## Layout
 
@@ -45,6 +50,11 @@ to `test-results/screenshots/`.
   runtime (`vision_wasm_module_internal.*`, the ES-module flavour the module worker
   needs) is copied from `node_modules` by `vite.config.ts`. Don't load either from a CDN.
   The worker gets absolute asset URLs from the page, since its own URL is under `assets/`.
+- The app must work under a subpath (`/air-strings/` on Pages). `vite.config.ts` reads
+  `BASE_PATH` (unset: relative `./`, used by dev, preview and e2e). Build runtime URLs from
+  `import.meta.env.BASE_URL`, never a leading `/models/...`. The e2e `pages` project
+  (`tests/e2e/pages.spec.ts`) builds with the Pages base into `dist-pages/`, serves it under
+  `/air-strings/` on :4174 and fails on any request outside the subpath.
 - Headless Chromium has only software WebGL, so tracking there uses the CPU delegate
   (`tracking/delegate.ts`); GPU on real hardware can't be checked in CI.
 - Pin `@mediapipe/tasks-vision` exactly; the WASM and JS must match.
