@@ -13,6 +13,10 @@ app, so nothing is fetched from Google at run time. Tracking runs in a Web
 Worker (GPU-accelerated when WebGL is hardware-backed), so drawing keeps your
 display's frame rate even when tracking is slower.
 
+Stack: TypeScript and Vite, no framework; PixiJS v8 (WebGL) with `pixi-filters` bloom
+for drawing over the camera video (Canvas 2D without bloom on software-only WebGL);
+MediaPipe HandLandmarker; Web Audio. Tests: Vitest and Playwright.
+
 ## How to play
 
 1. Open the app and press **Start**, then allow the camera.
@@ -47,6 +51,9 @@ npm run dev        # http://localhost:5173
 | `npm test`            | Unit tests (Vitest)                                                                                              |
 | `npm run e2e`         | Browser tests (Playwright, Chromium with a fake camera). First run `npx playwright install --with-deps chromium` |
 | `npm run e2e:clip`    | Replay your own webcam clip through the real model (local only, see below)                                       |
+
+Add `?renderer=webgl|canvas` or `?bloom=on|off` to override the automatic choice of
+renderer and bloom (for example to compare them on your machine).
 
 Open `http://localhost:5173/?hands=scripted` to replace hand tracking with
 scripted input: `window.__airstrings.pushHands({ hands: [...] })` feeds hands
