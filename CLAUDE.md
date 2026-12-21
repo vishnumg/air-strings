@@ -43,6 +43,8 @@ to `test-results/screenshots/`.
   line's whole bounding box, near full-screen at 2× DPR, so each string cost ~55 ms/frame.
   Glow is layered faint wide strokes (`render/glow.ts`). The frame-rate test "eight long
   placed strings cost about the same per frame as none" (1515×1065 @2×) guards it.
+- `?delegate=cpu|gpu` forces the MediaPipe delegate (`tracking/delegate.ts`), to compare
+  them on a real device.
 - Never run inference on the main thread: drawing must keep the display rate
   (`tests/e2e/frameRate.spec.ts`, its own Playwright project, checks this with the real model).
 - `public/models/hand_landmarker.task` is the committed MediaPipe model; the WASM

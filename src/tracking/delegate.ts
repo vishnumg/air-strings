@@ -1,13 +1,25 @@
 /** WebGL renderers that are software rasterisers, where MediaPipe's GPU delegate is slower than CPU. */
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render driver/i;
 
+export type Delegate = 'GPU' | 'CPU';
+
 /**
- * Which MediaPipe delegate to try first: GPU when WebGL is hardware-backed;
- * CPU when there's no WebGL or it runs in software (the GPU delegate there
- * hogs the shared GPU process and stalls drawing).
+ * Which MediaPipe delegate to try first: `override` if given (from `?delegate=`);
+ * else GPU when WebGL is hardware-backed; CPU when there's no WebGL or it runs in
+ * software (the GPU delegate there hogs the shared GPU process and stalls drawing).
  */
-export function preferredDelegate(webglRenderer: string | null): 'GPU' | 'CPU' {
+export function preferredDelegate(
+  webglRenderer: string | null,
+  override: Delegate | null = null,
+): Delegate {
+  if (override) return override;
   return webglRenderer && !SOFTWARE_RENDERER.test(webglRenderer) ? 'GPU' : 'CPU';
+}
+
+/** The `?delegate=cpu|gpu` page parameter, for comparing delegates on a device; null otherwise. */
+export function delegateOverride(param: string | null): Delegate | null {
+  const value = param?.trim().toUpperCase();
+  return value === 'GPU' || value === 'CPU' ? value : null;
 }
 
 /** The WebGL renderer name seen from this (worker) context, or null without WebGL. */
