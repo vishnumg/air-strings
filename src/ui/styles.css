@@ -1,0 +1,162 @@
+:root {
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  background: #07090c;
+  color: #e8eef5;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+#camera,
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#camera {
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+#top-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  background: rgba(8, 10, 14, 0.72);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#top-bar[hidden],
+#banner[hidden],
+#problem[hidden],
+#start-screen[hidden] {
+  display: none;
+}
+
+.title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #9aa6b2;
+}
+
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4b5560;
+}
+
+.live-dot[data-status='live'] {
+  background: #3dff7a;
+  box-shadow: 0 0 8px #3dff7a;
+}
+
+.live-dot[data-status='error'] {
+  background: #ff4d5e;
+}
+
+#mute {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+#mute:hover,
+#mute:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(60, 12, 18, 0.9);
+  border: 1px solid #ff4d5e;
+}
+
+#start-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, #14202a, #07090c 70%);
+}
+
+#start-screen h1 {
+  margin: 0;
+  font-size: 44px;
+  color: #4ff3ff;
+  text-shadow: 0 0 24px rgba(79, 243, 255, 0.6);
+}
+
+.intro,
+#problem {
+  max-width: 34em;
+  line-height: 1.5;
+}
+
+#problem {
+  color: #ffb3ba;
+}
+
+#start {
+  margin-top: 12px;
+  padding: 12px 36px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  color: #07090c;
+  background: #4ff3ff;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 24px rgba(79, 243, 255, 0.5);
+  cursor: pointer;
+}
+
+#start:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
