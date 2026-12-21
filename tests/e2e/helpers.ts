@@ -23,6 +23,7 @@ declare global {
     __airstrings: {
       state: () => AppState;
       pushHands: (frame: { t?: number; hands: ScriptedHand[] }) => void;
+      failTracking: () => void;
     };
   }
 }

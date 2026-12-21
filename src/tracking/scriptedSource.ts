@@ -11,6 +11,7 @@ export type ScriptedFrame = { t?: number; hands: ScriptedHand[] };
 export class ScriptedSource implements HandSource {
   private onFrame: ((frame: HandsFrame) => void) | null = null;
 
+  // Scripted input can't fail, so it never calls onFail.
   async start(onFrame: (frame: HandsFrame) => void): Promise<void> {
     this.onFrame = onFrame;
   }

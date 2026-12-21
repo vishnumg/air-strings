@@ -2,8 +2,11 @@ import type { HandsFrame, Vec2, Viewport } from '../types';
 
 /** Where hand frames come from: the real tracker, or a test script. */
 export interface HandSource {
-  /** Resolves once frames can flow; rejects if the source can't start. */
-  start(onFrame: (frame: HandsFrame) => void): Promise<void>;
+  /**
+   * Resolves once frames can flow; rejects if the source can't start.
+   * `onFail` is called at most once if tracking stops after starting.
+   */
+  start(onFrame: (frame: HandsFrame) => void, onFail: (err: Error) => void): Promise<void>;
 }
 
 /**

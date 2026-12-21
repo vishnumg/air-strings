@@ -7,7 +7,9 @@ import type { Detections } from './handTracker';
 
 export type WorkerRequest =
   | { type: 'init'; wasmPath: string; modelPath: string }
-  | { type: 'frame'; bitmap: ImageBitmap; t: number };
+  | { type: 'frame'; bitmap: ImageBitmap; t: number }
+  /** Test hook: make the next frame fail as if inference threw. */
+  | { type: 'fail-next-frame' };
 
 export type WorkerReply =
   | { type: 'ready'; delegate: 'GPU' | 'CPU'; renderer: string | null }
@@ -16,7 +18,14 @@ export type WorkerReply =
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const reply = (message: WorkerReply) => scope.postMessage(message);
+const errorReply = (err: unknown): WorkerReply => ({
+  type: 'error',
+  message: err instanceof Error ? err.message : String(err),
+});
+// Anything that escapes a handler still reaches the page as an error reply.
+scope.addEventListener('unhandledrejection', (e) => reply(errorReply(e.reason)));
 let landmarker: HandLandmarker | null = null;
+let failNextFrame = false;
 
 scope.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
   if (data.type === 'init') {
@@ -37,13 +46,18 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
           : await create('CPU');
       reply({ type: 'ready', delegate, renderer });
     } catch (err) {
-      reply({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+      reply(errorReply(err));
     }
+    return;
+  }
+  if (data.type === 'fail-next-frame') {
+    failNextFrame = true;
     return;
   }
 
   const { bitmap, t } = data;
   try {
+    if (failNextFrame) throw new Error('Simulated tracking failure (test hook)');
     const result = landmarker!.detectForVideo(bitmap, t);
     reply({
       type: 'result',
@@ -55,6 +69,8 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
         ),
       },
     });
+  } catch (err) {
+    reply(errorReply(err));
   } finally {
     bitmap.close();
   }

@@ -43,6 +43,9 @@ or reuses the one above). For a by-hand look, write a short Playwright script:
 - Real model: open `/` without `?hands`, press Start, wait (up to ~60 s) for
   `data-status="live"` and `handFrames` to rise. Check no requests leave localhost.
   `state().trackingDelegate` says GPU or CPU (CPU in headless: software WebGL).
+- Tracking failure mid-session: with the real model live, call
+  `window.__airstrings.failTracking()` (the worker throws on its next frame); the dot
+  goes to `data-status="error"` and `#banner` says "Hand tracking stopped".
 - Frame rate: with the real model running, count rAF callbacks in the page over a
   few seconds and compare with `renderFrames` and `handFrames` deltas; renders should
   match refreshes (~60/s) and hand frames be fewer. `npm run e2e` does this in the
@@ -52,7 +55,7 @@ or reuses the one above). For a by-hand look, write a short Playwright script:
 
 `npm run e2e` saves screenshots to `test-results/screenshots/` (start screen,
 running, denied, no camera, model failed, fingertips, provisional string,
-placed string, eight strings, plucked, muted). Read them; attach the relevant
+placed string, eight strings, plucked, muted, tracking stopped). Read them; attach the relevant
 ones to the PR. Failure traces are in `test-results/artifacts/`.
 
 Not checkable headless: real hands on a real camera, how the audio sounds,

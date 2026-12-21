@@ -37,6 +37,8 @@ to `test-results/screenshots/`.
   reads): pass time in through `HandsFrame.t`. Unit-test them in `tests/unit/`.
 - Coordinates everywhere after tracking are canvas CSS px, already mirrored.
 - The glow (`render/envelope.ts`) and the sound share `DECAY_TAU`; change it in one place.
+- Worker failures after start-up (error reply, `error`/`messageerror` event) are fatal:
+  `MediaPipeSource` stops and calls `onFail`, and the page shows the banner. Don't add retries.
 - Never run inference on the main thread: drawing must keep the display rate
   (`tests/e2e/frameRate.spec.ts`, its own Playwright project, checks this with the real model).
 - `public/models/hand_landmarker.task` is the committed MediaPipe model; the WASM

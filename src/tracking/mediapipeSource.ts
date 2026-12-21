@@ -12,16 +12,18 @@ export class MediaPipeSource implements HandSource {
   private readonly tracker = new HandTracker();
   /** Which MediaPipe delegate the worker runs, once started. */
   delegate: 'GPU' | 'CPU' | null = null;
+  private worker: Worker | null = null;
 
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly viewport: () => Viewport,
   ) {}
 
-  async start(onFrame: (frame: HandsFrame) => void): Promise<void> {
+  async start(onFrame: (frame: HandsFrame) => void, onFail: (err: Error) => void): Promise<void> {
     const worker = new Worker(new URL('./landmarker.worker.ts', import.meta.url), {
       type: 'module',
     });
+    this.worker = worker;
     const send = (message: WorkerRequest, transfer: Transferable[] = []) =>
       worker.postMessage(message, transfer);
     // The worker's own URL is under assets/, so give it absolute asset URLs.
@@ -47,17 +49,34 @@ export class MediaPipeSource implements HandSource {
     });
 
     let busy = false;
+    let stopped = false;
+    // After start-up, any worker failure ends tracking for good: stop sending
+    // frames and tell the page, rather than waiting forever on a reply.
+    const fail = (message: string) => {
+      if (stopped) return;
+      stopped = true;
+      busy = false;
+      worker.terminate();
+      this.worker = null;
+      onFail(new Error(message));
+    };
     worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-      if (data.type !== 'result') return;
+      if (data.type === 'error') return fail(data.message);
+      if (data.type !== 'result' || stopped) return;
       busy = false;
       const video = { width: this.video.videoWidth, height: this.video.videoHeight };
       const hands = this.tracker.update(data.detections, video, this.viewport(), data.t);
       onFrame({ t: data.t, hands });
     };
-    worker.onerror = (e) => console.error('Tracking worker error', e.message);
+    worker.onerror = (e) => {
+      e.preventDefault();
+      fail(e.message || 'Tracking worker error');
+    };
+    worker.onmessageerror = () => fail('Tracking worker sent an unreadable message');
 
     let lastVideoTime = -1;
     const tick = async () => {
+      if (stopped) return;
       schedule();
       const { video } = this;
       if (busy || video.readyState < 2 || video.currentTime === lastVideoTime) return;
@@ -66,6 +85,7 @@ export class MediaPipeSource implements HandSource {
       const t = performance.now();
       try {
         const bitmap = await createImageBitmap(video);
+        if (stopped) return bitmap.close();
         send({ type: 'frame', bitmap, t }, [bitmap]);
       } catch (err) {
         busy = false;
@@ -77,5 +97,10 @@ export class MediaPipeSource implements HandSource {
         ? this.video.requestVideoFrameCallback(() => void tick())
         : requestAnimationFrame(() => void tick());
     schedule();
+  }
+
+  /** Test hook: make the worker's next inference throw. */
+  failNextFrame(): void {
+    this.worker?.postMessage({ type: 'fail-next-frame' } satisfies WorkerRequest);
   }
 }

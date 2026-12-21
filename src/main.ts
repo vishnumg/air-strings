@@ -44,15 +44,25 @@ async function start(): Promise<void> {
 
   source = scripted ? new ScriptedSource() : new MediaPipeSource(video, () => viewport);
   try {
-    await source.start(onHands);
+    await source.start(onHands, (err) => {
+      console.warn('Hand tracking stopped', err);
+      trackingProblem(
+        'Hand tracking stopped, so your hands won’t be seen. Reload the page to start it again.',
+      );
+    });
     topBar.live = 'live';
   } catch (err) {
     console.warn('Hand tracking failed to load', err);
-    topBar.live = 'error';
-    banner.textContent =
-      'Hand tracking couldn’t load, so your hands won’t be seen. Check your connection and reload the page.';
-    banner.hidden = false;
+    trackingProblem(
+      'Hand tracking couldn’t load, so your hands won’t be seen. Check your connection and reload the page.',
+    );
   }
+}
+
+function trackingProblem(message: string): void {
+  topBar.live = 'error';
+  banner.textContent = message;
+  banner.hidden = false;
 }
 
 function onHands(frame: HandsFrame): void {
@@ -111,6 +121,10 @@ Object.assign(window, {
       ...counts,
       audioPeak: audio?.peak() ?? 0,
     }),
+    failTracking: () => {
+      if (!(source instanceof MediaPipeSource)) throw new Error('Real tracking is not running');
+      source.failNextFrame();
+    },
     pushHands: (frame: ScriptedFrame) => {
       if (!(source instanceof ScriptedSource))
         throw new Error('Open the page with ?hands=scripted');
