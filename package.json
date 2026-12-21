@@ -19,7 +19,9 @@
     "e2e:clip": "node scripts/clip-e2e.mjs"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "1.5.0"
+    "@mediapipe/tasks-vision": "1.5.0",
+    "pixi-filters": "6.1.5",
+    "pixi.js": "8.24.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

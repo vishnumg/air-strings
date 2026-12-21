@@ -93,12 +93,19 @@ test.describe('at 2× device pixels', () => {
 
   /**
    * Median ms per app frame, including rasterising the canvas: every rAF callback is
-   * timed, and a 1-pixel readback forces the frame's drawing to finish inside it.
+   * timed, and a 1-pixel readback (Canvas 2D or WebGL, whichever the app chose) forces
+   * the frame's drawing to finish inside it.
    */
   function drawCost(page: Page, frames: number): Promise<number> {
     return page.evaluate(async (frames) => {
       const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
-      const ctx = canvas.getContext('2d')!;
+      const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+      const ctx = gl ? null : canvas.getContext('2d')!;
+      const px = new Uint8Array(4);
+      const readback = () =>
+        gl
+          ? gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+          : ctx!.getImageData(0, 0, 1, 1);
       const raf = window.requestAnimationFrame;
       const times: number[] = [];
       await new Promise<void>((done) => {
@@ -106,7 +113,7 @@ test.describe('at 2× device pixels', () => {
           raf((t) => {
             const t0 = performance.now();
             cb(t);
-            ctx.getImageData(0, 0, 1, 1);
+            readback();
             times.push(performance.now() - t0);
             if (times.length >= frames) done();
           });
@@ -121,6 +128,9 @@ test.describe('at 2× device pixels', () => {
     page,
   }, testInfo) => {
     test.setTimeout(90_000);
+    // No URL overrides: the renderer and bloom are whatever the app picks here, the
+    // path that ships for this machine. Headless Chromium has only SwiftShader, so that
+    // is Pixi's Canvas 2D renderer without bloom (render/quality.ts, chooseGraphics).
     await startScripted(page);
     const empty = await drawCost(page, 20);
 
@@ -131,7 +141,15 @@ test.describe('at 2× device pixels', () => {
     const eight = await drawCost(page, 20);
     const r = await measure(page, 2000);
 
-    const result = { emptyMs: +empty.toFixed(1), eightMs: +eight.toFixed(1), ...perSecond(r) };
+    const { graphics, glRenderer, bloom } = await state(page);
+    const result = {
+      emptyMs: +empty.toFixed(1),
+      eightMs: +eight.toFixed(1),
+      ...perSecond(r),
+      graphics,
+      bloom,
+      glRenderer,
+    };
     console.log('8 strings at 2×:', JSON.stringify(result));
     await testInfo.attach('eight-strings.json', {
       body: JSON.stringify(result),
@@ -139,9 +157,10 @@ test.describe('at 2× device pixels', () => {
     });
 
     // Headless rasterises in software, so absolute costs are high: eight strings take
-    // ~15 ms (~27 ms on 2 cores) with layered-stroke glow, ~450 ms with shadowBlur (~55 ms
+    // ~11–15 ms (~27 ms on 2 cores) with layered-stroke glow, ~450 ms with shadowBlur (~55 ms
     // per string). The margin leaves room for slow CI machines and still fails if even
-    // one string uses shadowBlur.
+    // one string uses shadowBlur. (Pixi's WebGL renderer on SwiftShader would take
+    // ~190 ms here, ~280 ms with bloom: that's why software GL falls back to Canvas 2D.)
     expect(eight).toBeLessThan(2 * empty + 50);
     // Software raster on a 1–2 core runner manages ~30/s here; shadowBlur gave ~2.5/s.
     expect(perSecond(r).refreshes).toBeGreaterThan(20);

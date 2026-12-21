@@ -1,30 +1,51 @@
+import { Container, Graphics, Text } from 'pixi.js';
 import type { Vec2 } from '../types';
 
-const FONT = '600 15px system-ui, -apple-system, "Segoe UI", sans-serif';
+const HEIGHT = 26;
+/** Gap between the bottom of the pill and the point it labels. */
+const GAP = 30;
 
-/** A pill-shaped label centred above `at`. */
-export function pill(ctx: CanvasRenderingContext2D, at: Vec2, text: string, colour: string): void {
-  ctx.save();
-  ctx.font = FONT;
-  const width = ctx.measureText(text).width + 22;
-  const height = 26;
-  const x = at.x - width / 2;
-  const y = at.y - 30 - height;
-  ctx.strokeStyle = colour;
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, height / 2);
-  // A faint wide outline for the glow (no shadowBlur: see glow.ts).
-  ctx.globalAlpha = 0.2;
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(8, 10, 14, 0.72)';
-  ctx.lineWidth = 1.5;
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, at.x, y + height / 2 + 1);
-  ctx.restore();
+/**
+ * A pill-shaped label centred above a point: dark fill, coloured outline, white text.
+ * Drawn sharp, outside the bloom. The Text and the pill are only rebuilt when the
+ * text or colour changes; moving it just sets the position.
+ */
+export class Label {
+  readonly view = new Container();
+  private readonly pill = new Graphics();
+  private readonly text = new Text({
+    text: '',
+    anchor: 0.5,
+    style: {
+      fontFamily: ['system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+      fontWeight: '600',
+      fontSize: 15,
+      fill: 0xffffff,
+    },
+  });
+  private colour = '';
+
+  constructor() {
+    this.view.addChild(this.pill, this.text);
+    this.text.y = -GAP - HEIGHT / 2 + 1;
+  }
+
+  update(at: Vec2, text: string, colour: string): void {
+    this.view.position.set(at.x, at.y);
+    if (text === this.text.text && colour === this.colour) return;
+    this.text.text = text;
+    this.colour = colour;
+    const width = this.text.width + 22;
+    this.pill
+      .clear()
+      .roundRect(-width / 2, -GAP - HEIGHT, width, HEIGHT, HEIGHT / 2)
+      // A faint wide outline for the glow, then the pill itself.
+      .stroke({ width: 6, color: colour, alpha: 0.2 })
+      .fill({ color: 0x080a0e, alpha: 0.72 })
+      .stroke({ width: 1.5, color: colour });
+  }
+
+  destroy(): void {
+    this.view.destroy({ children: true });
+  }
 }

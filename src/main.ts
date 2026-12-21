@@ -1,7 +1,8 @@
 import './ui/styles.css';
 import { AudioEngine } from './audio/engine';
 import { emptyScene, noteOf, step, type Scene } from './interaction/scene';
-import { render } from './render/renderer';
+import { bloomOverride, rendererOverride } from './render/quality';
+import { Renderer } from './render/renderer';
 import { CameraError, startCamera } from './render/video';
 import { delegateOverride } from './tracking/delegate';
 import type { HandSource } from './tracking/handSource';
@@ -14,11 +15,27 @@ import { TopBar } from './ui/topBar';
 const video = document.querySelector<HTMLVideoElement>('#camera')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 const banner = document.querySelector<HTMLElement>('#banner')!;
-const ctx = canvas.getContext('2d')!;
 const params = new URLSearchParams(location.search);
 const scripted = params.get('hands') === 'scripted';
 // ?delegate=cpu|gpu forces the MediaPipe delegate, to compare them on a device.
 const forcedDelegate = delegateOverride(params.get('delegate'));
+
+// Drawing starts while the start screen shows. ?renderer=webgl|canvas and ?bloom=on|off
+// override the automatic choices (render/quality.ts), to compare them on a device. If
+// no renderer starts, the app still runs (tracking, sound), draws nothing, and says so.
+let renderer: Renderer | null = null;
+let rendererFailed = false;
+const rendererReady = Renderer.create(canvas, {
+  bloom: bloomOverride(params.get('bloom')),
+  renderer: rendererOverride(params.get('renderer')),
+}).then(
+  (r) => (renderer = r),
+  (err: unknown) => {
+    console.warn('Drawing failed to start', err);
+    rendererFailed = true;
+  },
+);
+const problems: string[] = [];
 
 let viewport: Viewport = { width: window.innerWidth, height: window.innerHeight };
 let scene: Scene = emptyScene();
@@ -44,8 +61,17 @@ async function start(): Promise<void> {
     startScreen.showProblem(err.problem);
     return;
   }
+  await rendererReady;
   startScreen.hide();
   topBar.show();
+  if (rendererFailed)
+    showProblem(
+      'Your browser couldn’t start graphics, so strings and fingertips can’t be drawn. Reload the page, or try another browser.',
+    );
+  else if (renderer?.graphics.why === 'no-webgl')
+    showProblem(
+      'WebGL isn’t available, so strings are drawn in a simpler style without the bloom glow. Turn on hardware acceleration in your browser settings for the full look.',
+    );
   requestAnimationFrame(frame);
 
   source = scripted
@@ -69,7 +95,12 @@ async function start(): Promise<void> {
 
 function trackingProblem(message: string): void {
   topBar.live = 'error';
-  banner.textContent = message;
+  showProblem(message);
+}
+
+function showProblem(message: string): void {
+  problems.push(message);
+  banner.textContent = problems.join(' ');
   banner.hidden = false;
 }
 
@@ -91,20 +122,13 @@ function onHands(frame: HandsFrame): void {
 function frame(t: number): void {
   counts.renderFrames++;
   resize();
-  render(ctx, scene, hands, viewport, t);
+  renderer?.render(scene, hands, viewport, t);
   requestAnimationFrame(frame);
 }
 
 function resize(): void {
-  const dpr = window.devicePixelRatio || 1;
-  viewport = { width: window.innerWidth, height: window.innerHeight };
-  const w = Math.round(viewport.width * dpr);
-  const h = Math.round(viewport.height * dpr);
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (viewport.width !== window.innerWidth || viewport.height !== window.innerHeight)
+    viewport = { width: window.innerWidth, height: window.innerHeight };
 }
 
 // Read-only view of the app for end-to-end tests and debugging, plus the
@@ -128,6 +152,10 @@ Object.assign(window, {
         b: s.b,
       })),
       viewport,
+      graphics: renderer?.graphics ?? (rendererFailed ? 'failed' : 'starting'),
+      glRenderer: renderer?.glRenderer ?? null,
+      bloom: renderer?.bloom ?? null,
+      drawnStrings: renderer?.drawnStrings ?? 0,
       ...counts,
       recentNotes: [...recentNotes],
       audioPeak: audio?.peak() ?? 0,
