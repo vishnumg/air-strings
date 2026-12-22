@@ -39,6 +39,29 @@ Never commit a clip or its conversion: the repo is public (`.gitignore` has `*.w
 `*.mjpeg`, `*.y4m`). Without real hands (e.g. a synthetic `testsrc2` clip) the hand
 assertions fail but handFrames > 0 shows the pipeline works.
 
+## Benchmarking tracking
+
+`npm run bench:tracking -- <clip.webm> [--headless] [--seconds 15]`
+(`scripts/bench-tracking.mjs`) compares tracking architectures on the same clip (converted
+by `scripts/lib/clip.mjs`, shared with `e2e:clip`). Each run gets a fresh headed browser
+(real GPU) on the dev-only page `bench/tracking.html`, served by the vite dev server. Not
+in `npm run build`: vite only builds `index.html`, and nothing in `src/` imports `bench/`.
+The variants are in `bench/variants.ts`:
+
+- `main-video`: `detectForVideo(<video>)` on the main thread, on new frames, capped at
+  30/s (`bench/cadence.ts`).
+- `worker-bitmap`: the app today.
+- `worker-videoframe`: a worker sent `new VideoFrame(video)`.
+
+Each runs with GPU and with CPU. Then the best GPU variant runs once more with
+GPU-first-then-CPU. Every run draws eight long strings plus fingertips with the real
+renderer each frame, warms up for 3 s, then measures refreshes, renders and hand frames
+per second, inference and capture→result latency (p50/p95), the longest long task, the
+longest frame gap, the share of frames with hands, the delegate used, the WebGL renderer
+and any errors. A failed run is recorded and the bench carries on. It prints a table and
+writes `test-results/bench/tracking.json`. Headless numbers are SwiftShader and mean
+nothing for the decision; only headed runs on real hardware count.
+
 ## Layout
 
 - `src/types.ts`: shared `Vec2`, `Hand`, `HandsFrame`, `Viewport`.
