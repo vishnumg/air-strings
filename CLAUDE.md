@@ -73,7 +73,8 @@ nothing for the decision; only headed runs on real hardware count.
   (drawing, placing, strumming). All game logic lives here.
 - `src/music/notes.ts`: string length → note. Notes are computed from length, never stored.
 - `src/audio/`: `AudioEngine` (AudioContext, mute, analyser) and the pure `karplusStrong()`.
-- `src/render/`: stateless canvas drawing, camera start-up (`video.ts`).
+- `src/render/`: drawing with PixiJS v8 (`renderer.ts`, `glow.ts`, `labels.ts`), renderer and
+  bloom choice (`quality.ts`), pluck pulse (`envelope.ts`), camera start-up (`video.ts`).
 - `src/ui/`: start screen, top bar, CSS. No framework; markup is in `index.html`.
 
 ## Conventions
@@ -84,10 +85,32 @@ nothing for the decision; only headed runs on real hardware count.
 - The glow (`render/envelope.ts`) and the sound share `DECAY_TAU`; change it in one place.
 - Worker failures after start-up (error reply, `error`/`messageerror` event) are fatal:
   `MediaPipeSource` stops and calls `onFail`, and the page shows the banner. Don't add retries.
+- Rendering is PixiJS v8 on the transparent `#stage` canvas, with bloom from `pixi-filters`.
+  The camera stays a DOM `<video>` under it, mirrored by CSS; never upload it into Pixi as a
+  texture. main.ts owns the only frame loop and calls `Renderer.render(scene, hands, viewport,
+t)` from its rAF (Pixi's ticker doesn't run; its system ticker is stepped from `render()`).
+- The renderer derives every frame from its arguments. It may cache display objects per
+  string id (and must destroy those of removed strings), but create no display objects,
+  Graphics geometry or Text per frame: rebuild a string's geometry only when its inputs
+  change, share fixed shapes as cached `GraphicsContext`s, and set a label's text only when
+  the note changes. Labels sit in their own layer above the bloom, sharp.
+- Bloom: glowing shapes are drawn a second time into a bloom layer, blurred by
+  `KawaseBlurFilter` at `BLOOM_RESOLUTION` (0.5) over a fixed full-screen `filterArea`, and
+  added under the sharp shapes; skipped when there's nothing to glow. Keep it at reduced
+  resolution: real tracking with `?delegate=gpu` shares the GPU.
+- Software GL fallback (`render/quality.ts`): on software WebGL (SwiftShader, llvmpipe… the
+  `SOFTWARE_RENDERER` regex in `tracking/delegate.ts`) or no WebGL, draw with Pixi's Canvas
+  2D renderer and no bloom; Pixi WebGL there costs ~190 ms/frame for eight strings at 2×
+  (~280 ms with bloom) against ~12 ms. Without WebGL the banner says so. With WebGL, a
+  governor turns bloom off for good after ~4 s under 45 frames/s. `?renderer=webgl|canvas`
+  and `?bloom=on|off` override both, to compare on a device; `state()` reports `graphics`,
+  `glRenderer` and `bloom`. Headless e2e therefore runs the Canvas 2D path by default;
+  `tests/e2e/renderer.spec.ts` forces WebGL with bloom to check that path draws.
 - No `shadowBlur` (or `filter: blur`) in anything drawn per frame: on a long line it blurs the
   line's whole bounding box, near full-screen at 2× DPR, so each string cost ~55 ms/frame.
-  Glow is layered faint wide strokes (`render/glow.ts`). The frame-rate test "eight long
-  placed strings cost about the same per frame as none" (1515×1065 @2×) guards it.
+  Without bloom, glow is layered faint wide strokes (`render/glow.ts`). The frame-rate test
+  "eight long placed strings cost about the same per frame as none" (1515×1065 @2×, in
+  `tests/e2e/frameRate.spec.ts`) guards drawing cost on the path the app picks headless.
 - `?delegate=cpu|gpu` forces the MediaPipe delegate (`tracking/delegate.ts`), to compare
   them on a real device.
 - Never run inference on the main thread: drawing must keep the display rate

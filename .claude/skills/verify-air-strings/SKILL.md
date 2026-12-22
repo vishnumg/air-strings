@@ -39,7 +39,15 @@ or reuses the one above). For a by-hand look, write a short Playwright script:
   an open hand's tips on one side then the other of a string to pluck.
 - Read results with `window.__airstrings.state()`: `strings` (id, colour, note),
   `gesture`, `provisionalNote`, `plucks`, `audioPeak` (> 0 shortly after an
-  unmuted pluck), `renderFrames`, `handFrames`, `live`, `screen`, `problem`.
+  unmuted pluck), `renderFrames`, `handFrames`, `live`, `screen`, `problem`,
+  `graphics` (`{ kind: 'webgl' | 'canvas', why }`), `glRenderer`, `bloom`
+  (`{ on, reason }`) and `drawnStrings`.
+- Renderer: headless Chromium only has SwiftShader, so the app draws with Pixi's
+  Canvas 2D renderer and no bloom (`why: 'software-gl'`). To see the WebGL path
+  with bloom (what a GPU gets), add `&renderer=webgl&bloom=on`: expect only a few
+  frames a second there, it's software GL. A WebGL canvas can only be read inside
+  the frame that drew it: read pixels with `pixel()` from `tests/e2e/helpers.ts`
+  (it reads right after the app's next frame), or take screenshots.
 - Real model: open `/` without `?hands`, press Start, wait (up to ~60 s) for
   `data-status="live"` and `handFrames` to rise. Check no requests leave localhost.
   `state().trackingDelegate` says GPU or CPU (CPU in headless: software WebGL).
@@ -55,11 +63,12 @@ or reuses the one above). For a by-hand look, write a short Playwright script:
 
 `npm run e2e` saves screenshots to `test-results/screenshots/` (start screen,
 running, denied, no camera, model failed, fingertips, provisional string,
-placed string, eight strings, plucked, muted, tracking stopped). Read them; attach the relevant
-ones to the PR. Failure traces are in `test-results/artifacts/`.
+placed string, eight strings, plucked, muted, tracking stopped, WebGL provisional and
+placed strings with bloom, no WebGL). Read them; attach the relevant ones to the PR. Failure traces are in `test-results/artifacts/`.
 
 Not checkable headless: real hands on a real camera, how the audio sounds,
-and frame rate on a real device. Ask the person to try those.
+frame rate on a real device, and WebGL with bloom on a real GPU. Ask the person
+to try those (with and without `?delegate=gpu`).
 
 ## Cleanup
 

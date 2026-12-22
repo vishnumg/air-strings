@@ -1,6 +1,10 @@
 /** WebGL renderers that are software rasterisers, where MediaPipe's GPU delegate is slower than CPU. */
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render driver/i;
 
+/** Whether a WebGL renderer name (UNMASKED_RENDERER_WEBGL) is a software rasteriser. */
+export const isSoftwareRenderer = (webglRenderer: string): boolean =>
+  SOFTWARE_RENDERER.test(webglRenderer);
+
 export type Delegate = 'GPU' | 'CPU';
 
 /**
@@ -13,7 +17,7 @@ export function preferredDelegate(
   override: Delegate | null = null,
 ): Delegate {
   if (override) return override;
-  return webglRenderer && !SOFTWARE_RENDERER.test(webglRenderer) ? 'GPU' : 'CPU';
+  return webglRenderer && !isSoftwareRenderer(webglRenderer) ? 'GPU' : 'CPU';
 }
 
 /** The `?delegate=cpu|gpu` page parameter, for comparing delegates on a device; null otherwise. */

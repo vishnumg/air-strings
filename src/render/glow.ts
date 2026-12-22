@@ -1,11 +1,14 @@
+import { Graphics, GraphicsContext } from 'pixi.js';
 import type { Vec2 } from '../types';
 
 export const CYAN = '#4ff3ff';
 
-// No shadowBlur here: on a long line it blurs the line's whole bounding box,
-// close to the full screen at 2× device pixels, every frame, for every string.
-// Glow is faked with a few wide, faint strokes under the shape, which cost
-// about as much as the shape itself.
+// Each glowing shape is drawn sharply, and, with bloom on, again as a plain copy into
+// the bloom layer, which a bloom filter blurs at half resolution and adds as light.
+// With bloom off (software GL, the Canvas 2D fallback, or too slow), the sharp shape
+// gets a soft halo of faint wide strokes instead (`halo`). No shadowBlur: see CLAUDE.md.
+// Geometry is only rebuilt when its inputs change; shapes that never change shape
+// (dots, handles) share one GraphicsContext each.
 
 /** Halo layers, outermost first: extra width (× halo size) and alpha. */
 const HALO: readonly (readonly [width: number, alpha: number])[] = [
@@ -13,86 +16,123 @@ const HALO: readonly (readonly [width: number, alpha: number])[] = [
   [0.3, 0.22],
 ];
 
-/** A line with a soft halo: faint wide strokes under a coloured line and a thin bright core. */
-export function glowLine(
-  ctx: CanvasRenderingContext2D,
-  a: Vec2,
-  b: Vec2,
+/** Stroke a polyline through `points` (two points today: a straight string). */
+function path(g: Graphics, points: readonly Vec2[]): Graphics {
+  g.moveTo(points[0]!.x, points[0]!.y);
+  for (let i = 1; i < points.length; i++) g.lineTo(points[i]!.x, points[i]!.y);
+  return g;
+}
+
+/** Widths and alpha of a glowing line at `intensity` (0.35 at rest, up to ~1.35 just plucked). */
+function lineStyle(intensity: number) {
+  return {
+    halo: 10 + 30 * intensity,
+    alpha: 0.55 + 0.45 * Math.min(1, intensity),
+    width: 3 + 6 * intensity,
+  };
+}
+
+/** A coloured line with a thin bright core, and with `withHalo` faint wide strokes under it. */
+export function drawGlowLine(
+  g: Graphics,
+  points: readonly Vec2[],
   colour: string,
-  intensity = 1,
+  intensity: number,
+  withHalo: boolean,
 ): void {
-  const halo = 10 + 30 * intensity;
-  const alpha = 0.55 + 0.45 * Math.min(1, intensity);
-  const width = 3 + 6 * intensity;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = colour;
-  path(ctx, a, b);
-  for (const [w, al] of HALO) {
-    ctx.globalAlpha = al * alpha;
-    ctx.lineWidth = width + w * halo;
-    ctx.stroke();
-  }
-  ctx.globalAlpha = alpha;
-  ctx.lineWidth = width;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.restore();
+  const { halo, alpha, width } = lineStyle(intensity);
+  g.clear();
+  if (withHalo)
+    for (const [w, al] of HALO) {
+      path(g, points).stroke({
+        width: width + w * halo,
+        color: colour,
+        alpha: al * alpha,
+        cap: 'round',
+        join: 'round',
+      });
+    }
+  path(g, points).stroke({ width, color: colour, alpha, cap: 'round', join: 'round' });
+  path(g, points).stroke({ width: 1.5, color: 0xffffff, cap: 'round', join: 'round' });
 }
 
-export function glowDot(
-  ctx: CanvasRenderingContext2D,
-  p: Vec2,
-  radius: number,
+/**
+ * The bloom layer's copy of a line: the halo and a widened coloured line, so a pluck
+ * (higher intensity: wider halo, wider and brighter line) spreads the bloom too.
+ */
+export function drawBloomLine(
+  g: Graphics,
+  points: readonly Vec2[],
   colour: string,
+  intensity: number,
 ): void {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = colour;
+  const { halo, alpha, width } = lineStyle(intensity);
+  g.clear();
   for (const [w, al] of HALO) {
-    ctx.globalAlpha = al;
-    circle(ctx, p, radius + w * 12);
-    ctx.fill();
+    path(g, points).stroke({
+      width: width + w * halo,
+      color: colour,
+      alpha: al * alpha,
+      cap: 'round',
+      join: 'round',
+    });
   }
-  ctx.globalAlpha = 1;
-  circle(ctx, p, radius);
-  ctx.fill();
-  ctx.restore();
+  path(g, points).stroke({
+    width: 2 * width + 4,
+    color: colour,
+    alpha,
+    cap: 'round',
+    join: 'round',
+  });
 }
 
-/** A round grip at a string end: dark centre, coloured glowing ring. */
-export function handle(ctx: CanvasRenderingContext2D, p: Vec2, colour: string): void {
-  ctx.save();
-  ctx.strokeStyle = colour;
-  circle(ctx, p, 11);
-  for (const [w, al] of HALO) {
-    ctx.globalAlpha = al;
-    ctx.lineWidth = 3 + w * 14;
-    ctx.stroke();
+const DOT_RADIUS = 5;
+const HANDLE_RADIUS = 11;
+
+/** A glowing fingertip dot centred on the origin, with a halo when bloom is off. */
+export function dotContext(colour: string, withHalo: boolean): GraphicsContext {
+  const c = new GraphicsContext();
+  if (withHalo)
+    for (const [w, al] of HALO)
+      c.circle(0, 0, DOT_RADIUS + w * 12).fill({ color: colour, alpha: al });
+  return c.circle(0, 0, DOT_RADIUS).fill({ color: colour });
+}
+
+export function bloomDotContext(colour: string): GraphicsContext {
+  return new GraphicsContext().circle(0, 0, DOT_RADIUS + 4).fill({ color: colour });
+}
+
+/** A round grip at a string end, centred on the origin: dark centre, coloured glowing ring. */
+export function handleContext(colour: string, withHalo: boolean): GraphicsContext {
+  const c = new GraphicsContext();
+  if (withHalo)
+    for (const [w, al] of HALO) {
+      c.circle(0, 0, HANDLE_RADIUS).stroke({ width: 3 + w * 14, color: colour, alpha: al });
+    }
+  return c
+    .circle(0, 0, HANDLE_RADIUS)
+    .fill({ color: colour, alpha: 0.35 })
+    .circle(0, 0, HANDLE_RADIUS)
+    .fill({ color: 0x080a0e, alpha: 0.75 })
+    .stroke({ width: 3, color: colour });
+}
+
+export function bloomHandleContext(colour: string): GraphicsContext {
+  return new GraphicsContext().circle(0, 0, HANDLE_RADIUS).stroke({ width: 7, color: colour });
+}
+
+type Build = (colour: string, withHalo: boolean) => GraphicsContext;
+
+/** One GraphicsContext per (shape, colour, halo), built on first use and shared by every Graphics. */
+export class ContextCache {
+  private readonly cache = new Map<Build, Map<string, GraphicsContext>>();
+
+  get(build: Build, colour: string, withHalo = false): GraphicsContext {
+    let byKey = this.cache.get(build);
+    if (!byKey) this.cache.set(build, (byKey = new Map()));
+    const key = `${colour}|${withHalo}`;
+    let c = byKey.get(key);
+    if (!c) byKey.set(key, (c = build(colour, withHalo)));
+    return c;
   }
-  // The old shadow showed through the translucent centre; keep that tint.
-  ctx.globalAlpha = 0.35;
-  ctx.fillStyle = colour;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(8, 10, 14, 0.75)';
-  ctx.lineWidth = 3;
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
-function path(ctx: CanvasRenderingContext2D, a: Vec2, b: Vec2): void {
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  ctx.lineTo(b.x, b.y);
-}
-
-function circle(ctx: CanvasRenderingContext2D, p: Vec2, r: number): void {
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
 }

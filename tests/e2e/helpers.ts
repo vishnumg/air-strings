@@ -15,6 +15,13 @@ export type AppState = {
   plucks: number;
   recentNotes: string[];
   audioPeak: number;
+  graphics:
+    | { kind: 'webgl' | 'canvas'; why: 'hardware-gl' | 'software-gl' | 'no-webgl' | 'forced' }
+    | 'failed'
+    | 'starting';
+  glRenderer: string | null;
+  bloom: { on: boolean; reason: string } | null;
+  drawnStrings: number;
 };
 
 type ScriptedHand = { id: 0 | 1; tips: Point[]; pinching?: boolean };
@@ -52,9 +59,9 @@ export async function push(page: Page, hands: ScriptedHand[], t?: number): Promi
   await page.evaluate(({ hands, t }) => window.__airstrings.pushHands({ hands, t }), { hands, t });
 }
 
-/** Open the app with scripted hands, press Start and wait until it's live. */
-export async function startScripted(page: Page): Promise<void> {
-  await page.goto('/?hands=scripted');
+/** Open the app with scripted hands (plus any `query`), press Start and wait until it's live. */
+export async function startScripted(page: Page, query = ''): Promise<void> {
+  await page.goto(`/?hands=scripted${query}`);
   await page.getByRole('button', { name: 'Start' }).click();
   await page.waitForFunction(() => window.__airstrings.state().live === 'live');
 }
@@ -66,17 +73,42 @@ export async function drawString(page: Page, a: Point, b: Point): Promise<void> 
   await push(page, []);
 }
 
-/** RGBA of the canvas pixel at CSS position p. */
+/**
+ * RGBA of the drawing canvas's pixel at CSS position p, read right after the app
+ * draws its next frame, whichever renderer draws (premultiplied alpha). WebGL only
+ * holds the frame inside the frame's own task, so it can't be read any later.
+ */
 export async function pixel(page: Page, p: Point): Promise<number[]> {
-  return page.evaluate(({ x, y }) => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
-    const dpr = canvas.width / canvas.clientWidth;
-    const data = canvas
-      .getContext('2d')!
-      .getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data;
-    return Array.from(data);
-  }, p);
+  return page.evaluate(
+    ({ x, y }) =>
+      new Promise<number[]>((resolve) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
+        const dpr = canvas.width / canvas.clientWidth;
+        const [px, py] = [Math.round(x * dpr), Math.round(y * dpr)];
+        const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+        const read = (): number[] => {
+          if (!gl) return Array.from(canvas.getContext('2d')!.getImageData(px, py, 1, 1).data);
+          const out = new Uint8Array(4);
+          gl.readPixels(px, canvas.height - 1 - py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+          return Array.from(out);
+        };
+        const raf = window.requestAnimationFrame;
+        window.requestAnimationFrame = (cb) =>
+          raf((t) => {
+            window.requestAnimationFrame = raf;
+            cb(t);
+            resolve(read());
+          });
+      }),
+    p,
+  );
 }
 
 export const screenshot = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}.png` });
+
+/** Wait until the app has drawn at least one more frame. */
+export async function nextFrame(page: Page): Promise<void> {
+  const before = (await state(page)).renderFrames;
+  await page.waitForFunction((n) => window.__airstrings.state().renderFrames > n, before);
+}
