@@ -26,7 +26,12 @@ MediaPipe HandLandmarker; Web Audio. Tests: Vitest and Playwright.
    diagonal are discarded; placing a 9th removes the oldest.
 4. Swipe an index, middle, ring or little fingertip across a string to pluck
    it. Faster swipes are louder.
-5. The speaker icon in the top bar mutes and unmutes.
+5. To remove strings, use the top bar: **Undo** (curved arrow) removes the
+   string placed last, and pressing it again removes the one before;
+   **Clear** (bin) removes them all. Ctrl+Z (Cmd+Z on a Mac) does the same as
+   Undo. Both buttons are greyed out while no strings are placed. A note that
+   is already sounding rings out.
+6. The speaker icon in the top bar mutes and unmutes.
 
 Desktop Chrome, Edge and Firefox are supported; Safari and mobile are best
 effort. The camera needs a secure page: `https://` or `http://localhost`.

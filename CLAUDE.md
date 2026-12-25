@@ -75,7 +75,8 @@ nothing for the decision; only headed runs on real hardware count.
 - `src/audio/`: `AudioEngine` (AudioContext, mute, analyser) and the pure `karplusStrong()`.
 - `src/render/`: drawing with PixiJS v8 (`renderer.ts`, `glow.ts`, `labels.ts`), renderer and
   bloom choice (`quality.ts`), pluck pulse (`envelope.ts`), camera start-up (`video.ts`).
-- `src/ui/`: start screen, top bar, CSS. No framework; markup is in `index.html`.
+- `src/ui/`: start screen, top bar (undo, clear, mute; `TopBar.stringCount` enables
+  undo/clear, `main.ts` owns the Ctrl/Cmd+Z shortcut), CSS. No framework; markup is in `index.html`.
 
 ## Conventions
 

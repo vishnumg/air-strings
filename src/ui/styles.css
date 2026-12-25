@@ -82,7 +82,7 @@ body {
   background: #ff4d5e;
 }
 
-#mute {
+.icon-button {
   display: grid;
   place-items: center;
   width: 32px;
@@ -95,9 +95,14 @@ body {
   cursor: pointer;
 }
 
-#mute:hover,
-#mute:focus-visible {
+.icon-button:hover:not(:disabled),
+.icon-button:focus-visible {
   background: rgba(255, 255, 255, 0.1);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 #banner {
