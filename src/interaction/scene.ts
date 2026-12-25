@@ -58,3 +58,25 @@ export function step(
     events: [...strummed.events, ...gestured.events],
   };
 }
+
+/**
+ * Undo: remove the most recently placed string, so repeated calls go back in
+ * placement order. Only `strings` changes, so a string being drawn carries on.
+ */
+export function removeLast(scene: Scene): { scene: Scene; events: SceneEvent[] } {
+  const last = scene.strings.at(-1);
+  if (!last) return { scene, events: [] };
+  return {
+    scene: { ...scene, strings: scene.strings.slice(0, -1) },
+    events: [{ type: 'deleted', stringId: last.id }],
+  };
+}
+
+/** Remove every placed string; a string being drawn carries on. */
+export function clearStrings(scene: Scene): { scene: Scene; events: SceneEvent[] } {
+  if (scene.strings.length === 0) return { scene, events: [] };
+  return {
+    scene: { ...scene, strings: [] },
+    events: scene.strings.map((s) => ({ type: 'deleted', stringId: s.id })),
+  };
+}

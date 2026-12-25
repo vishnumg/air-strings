@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clearStrings,
   emptyScene,
   noteOf,
+  removeLast,
   step,
   STRING_COLOURS,
   type Scene,
@@ -200,5 +202,78 @@ describe('strumming (criteria 16–17)', () => {
   it('a hand that just appeared does not pluck (no previous position)', () => {
     const { events } = run(withString(), [{ t: 0, hands: [pointing(0, { x: 300, y: 350 })] }]);
     expect(plucks(events)).toHaveLength(0);
+  });
+});
+
+describe('removing strings', () => {
+  const three = () => {
+    let scene = emptyScene();
+    for (const y of [150, 300, 450]) scene = draw(scene, { x: 100, y }, { x: 700, y }).scene;
+    return scene;
+  };
+
+  it('undo removes the string placed last, then the one before', () => {
+    const scene = three();
+    const [first, second, third] = scene.strings.map((s) => s.id);
+    const once = removeLast(scene);
+    expect(once.scene.strings.map((s) => s.id)).toEqual([first, second]);
+    expect(once.events).toEqual([{ type: 'deleted', stringId: third }]);
+    const twice = removeLast(once.scene);
+    expect(twice.scene.strings.map((s) => s.id)).toEqual([first]);
+    expect(twice.events).toEqual([{ type: 'deleted', stringId: second }]);
+  });
+
+  it('undo goes by placement order after the oldest was evicted', () => {
+    let scene = emptyScene();
+    for (let i = 0; i < 9; i++)
+      scene = draw(scene, { x: 100, y: 50 + i * 70 }, { x: 700, y: 50 + i * 70 }).scene;
+    expect(scene.strings[0]!.id).toBe(2);
+    expect(removeLast(scene).events).toEqual([{ type: 'deleted', stringId: 9 }]);
+  });
+
+  it('clear removes every string, with a deleted event for each', () => {
+    const scene = three();
+    const { scene: cleared, events } = clearStrings(scene);
+    expect(cleared.strings).toEqual([]);
+    expect(events).toEqual(scene.strings.map((s) => ({ type: 'deleted', stringId: s.id })));
+  });
+
+  it('undo and clear do nothing when no strings are placed', () => {
+    const scene = emptyScene();
+    expect(removeLast(scene)).toEqual({ scene, events: [] });
+    expect(clearStrings(scene)).toEqual({ scene, events: [] });
+  });
+
+  it('a string being drawn carries on and is placed after undo or clear', () => {
+    for (const remove of [removeLast, clearStrings]) {
+      const a = { x: 100, y: 600 };
+      const b = { x: 700, y: 600 };
+      let { scene } = run(three(), [{ t: 100, hands: [hand(0, a, true), hand(1, b, true)] }]);
+      scene = remove(scene).scene;
+      expect(scene.gesture).toEqual({ kind: 'drawing', a, b });
+      const placed = run(scene, [{ t: 116, hands: [hand(0, a, true), hand(1, b, false)] }]);
+      expect(placed.scene.strings.at(-1)).toMatchObject({ a, b });
+    }
+  });
+
+  it('a removed string can no longer be plucked', () => {
+    // Hands leave the view after placing, so the swipe starts with no previous fingertips.
+    const placed = draw(emptyScene(), { x: 100, y: 300 }, { x: 700, y: 300 }).scene;
+    const scene = run(placed, [{ t: 50, hands: [] }]).scene;
+    const swipe = (s: Scene) =>
+      run(s, [
+        { t: 100, hands: [pointing(0, { x: 300, y: 250 })] },
+        { t: 133, hands: [pointing(0, { x: 300, y: 350 })] },
+      ]).events.filter((e) => e.type === 'pluck');
+    expect(swipe(scene)).toHaveLength(1);
+    expect(swipe(removeLast(scene).scene)).toHaveLength(0);
+    expect(swipe(clearStrings(scene).scene)).toHaveLength(0);
+  });
+
+  it('the next string after undo keeps cycling colours (ids are not reused)', () => {
+    const undone = removeLast(three()).scene;
+    const next = draw(undone, { x: 100, y: 600 }, { x: 700, y: 600 }).scene.strings.at(-1)!;
+    expect(next.id).toBe(4);
+    expect(next.colour).toBe(STRING_COLOURS[3]);
   });
 });
