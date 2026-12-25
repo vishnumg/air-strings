@@ -17,7 +17,57 @@
         <span>live</span>
       </span>
       <button
+        id="undo"
+        class="icon-button"
+        type="button"
+        aria-label="Undo"
+        title="Undo (Ctrl+Z or ⌘Z)"
+        data-testid="undo"
+        disabled
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+        </svg>
+      </button>
+      <button
+        id="clear"
+        class="icon-button"
+        type="button"
+        aria-label="Clear strings"
+        title="Clear strings"
+        data-testid="clear"
+        disabled
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 6h18" />
+          <path d="M8 6V4h8v2" />
+          <path d="M6 6l1 14h10l1-14" />
+        </svg>
+      </button>
+      <button
         id="mute"
+        class="icon-button"
         type="button"
         aria-label="Mute"
         aria-pressed="false"

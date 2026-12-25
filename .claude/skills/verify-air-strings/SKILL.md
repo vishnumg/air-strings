@@ -31,7 +31,8 @@ or reuses the one above). For a by-hand look, write a short Playwright script:
   the button becomes "Try again". Stub `navigator.mediaDevices.getUserMedia` in
   `page.addInitScript` to reject with `NotAllowedError` / `NotFoundError`.
 - Running: `#top-bar` visible; `.live-dot[data-status]` = `off | live | error`;
-  button "Mute"/"Unmute" with `aria-pressed`. Model failure shows `#banner`.
+  button "Mute"/"Unmute" with `aria-pressed`; buttons "Undo" and "Clear strings"
+  (`disabled` while `strings` is empty), and Ctrl+Z (Cmd+Z if `navigator.platform` is Mac). Model failure shows `#banner`.
 - Scripted hands: open `/?hands=scripted`, press Start, wait for
   `window.__airstrings.state().live === 'live'`, then
   `window.__airstrings.pushHands({ hands: [{ id: 0, tips: [thumb, index, middle, ring, little], pinching: true }] })`

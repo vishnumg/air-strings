@@ -6,7 +6,7 @@
 // and reads window.__bench when `done` is set.
 import '../src/ui/styles.css';
 import { emptyScene, STRING_COLOURS, type Scene } from '../src/interaction/scene';
-import { render } from '../src/render/renderer';
+import { Renderer } from '../src/render/renderer';
 import { startCamera } from '../src/render/video';
 import { HandTracker } from '../src/tracking/handTracker';
 import type { Hand, HandsFrame, Viewport } from '../src/types';
@@ -24,7 +24,7 @@ const warmupSeconds = Number(params.get('warmup') ?? 3);
 
 const video = document.querySelector<HTMLVideoElement>('#camera')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
-const ctx = canvas.getContext('2d')!;
+let renderer: Renderer | null = null;
 
 const errors: string[] = [];
 const addError = (message: string) => {
@@ -86,15 +86,7 @@ let hands: HandsFrame | null = null;
 let renders = 0;
 
 function resize(): void {
-  const dpr = window.devicePixelRatio || 1;
   viewport = { width: window.innerWidth, height: window.innerHeight };
-  const w = Math.round(viewport.width * dpr);
-  const h = Math.round(viewport.height * dpr);
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 /** Eight long diagonals across the window, like tests/e2e/frameRate.spec.ts. */
@@ -124,7 +116,7 @@ function frame(t: number): void {
   renders++;
   resize();
   const shown = hands?.hands.length ? hands : { t, hands: stillHands(viewport) };
-  render(ctx, scene, shown, viewport, t);
+  renderer?.render(scene, shown, viewport, t);
   requestAnimationFrame(frame);
 }
 
@@ -197,6 +189,7 @@ async function run(): Promise<BenchResult> {
   if (!['GPU', 'CPU', 'auto'].includes(delegate)) throw new Error(`Unknown delegate ${delegate}`);
 
   await startCamera(video);
+  renderer = await Renderer.create(canvas, { bloom: null, renderer: null });
   base.camera = `${video.videoWidth}x${video.videoHeight}`;
   resize();
   scene = eightStrings(viewport);

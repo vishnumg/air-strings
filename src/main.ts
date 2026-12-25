@@ -1,6 +1,14 @@
 import './ui/styles.css';
 import { AudioEngine } from './audio/engine';
-import { emptyScene, noteOf, step, type Scene } from './interaction/scene';
+import {
+  clearStrings,
+  emptyScene,
+  noteOf,
+  removeLast,
+  step,
+  type Scene,
+  type SceneEvent,
+} from './interaction/scene';
 import { bloomOverride, rendererOverride } from './render/quality';
 import { Renderer } from './render/renderer';
 import { CameraError, startCamera } from './render/video';
@@ -46,7 +54,11 @@ const counts = { renderFrames: 0, handFrames: 0, plucks: 0 };
 /** Names of the last few notes plucked, oldest first (for tests and the clip e2e summary). */
 const recentNotes: string[] = [];
 
-const topBar = new TopBar((muted) => audio?.setMuted(muted));
+const topBar = new TopBar({
+  onMuteChange: (muted) => audio?.setMuted(muted),
+  onUndo: () => removeStrings(removeLast),
+  onClear: () => removeStrings(clearStrings),
+});
 const startScreen = new StartScreen(() => void start());
 
 async function start(): Promise<void> {
@@ -64,6 +76,7 @@ async function start(): Promise<void> {
   await rendererReady;
   startScreen.hide();
   topBar.show();
+  window.addEventListener('keydown', onKeyDown);
   if (rendererFailed)
     showProblem(
       'Your browser couldn’t start graphics, so strings and fingertips can’t be drawn. Reload the page, or try another browser.',
@@ -109,6 +122,7 @@ function onHands(frame: HandsFrame): void {
   hands = frame;
   const result = step(scene, frame, viewport);
   scene = result.scene;
+  if (result.events.some(changesStrings)) topBar.stringCount = scene.strings.length;
   for (const event of result.events) {
     if (event.type !== 'pluck') continue;
     counts.plucks++;
@@ -116,6 +130,25 @@ function onHands(frame: HandsFrame): void {
     if (recentNotes.length > 64) recentNotes.shift();
     audio?.pluck(event.note.freq, event.pluck.velocity);
   }
+}
+
+const changesStrings = (e: SceneEvent) => e.type === 'placed' || e.type === 'deleted';
+
+/**
+ * Undo or Clear. A note already sounding rings out: nothing is sent to audio, and
+ * the renderer drops the removed strings' display objects on the next frame.
+ */
+function removeStrings(remove: (scene: Scene) => { scene: Scene }): void {
+  scene = remove(scene).scene;
+  topBar.stringCount = scene.strings.length;
+}
+
+/** Ctrl+Z (Cmd+Z on a Mac) is Undo. Shift is left alone: there is no redo. */
+function onKeyDown(e: KeyboardEvent): void {
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? e.metaKey : e.ctrlKey;
+  if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+  e.preventDefault();
+  removeStrings(removeLast);
 }
 
 /** Drawing runs every display frame, independent of how often tracking runs. */
